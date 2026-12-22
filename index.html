@@ -993,6 +993,7 @@ html.web .irow.ih{grid-template-columns:minmax(0,1fr) 130px 32px}
 html.web .irow.ih>:nth-child(n+3){display:none}}
 @media (hover:none) and (pointer:coarse){html.web .drawer{width:min(560px,100vw)}}
 @media (hover:none) and (pointer:coarse) and (min-width:1001px) and (max-width:1300px){html.web.simple .erow:has(.acc:not(.adv)){grid-template-columns:repeat(3,minmax(0,1fr))}}
+.chart text.hal{paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
 </style>
 </head>
 <body>
@@ -1217,7 +1218,7 @@ function prevAvg(y,m){const cur=y===now().getFullYear()&&m===now().getMonth()+1;
   return Object.assign(acc,{n,day:cur?day:null})}
 // where the money goes most often: merchants by total of everyday spending in a date range
 function topMerchants(from,to,lim){const m=new Map();for(const t of TX){if(t.d<from||t.d>to||t.k!=='ausgabe'||!t.t||t.src==='abo')continue;if(typeOf(t)!=='laufend')continue;
-    const k=merchantKey(t.t)||norm(t.t);const e=m.get(k)||{t:t.t,n:0,sum:0,c:{}};e.n++;e.sum+=net(t);e.c[t.c]=(e.c[t.c]||0)+1;m.set(k,e)}
+    const k=merchantKey(t.t)||norm(t.t);const e=m.get(k)||{t:t.t,n:0,sum:0,c:{},ms:new Set()};e.n++;e.ms.add(t.d.slice(0,7));e.sum+=net(t);e.c[t.c]=(e.c[t.c]||0)+1;m.set(k,e)}
   return [...m.values()].map(e=>Object.assign(e,{c:Object.entries(e.c).sort((a,b)=>b[1]-a[1])[0][0]})).sort((a,b)=>b.sum-a.sum).slice(0,lim||10)}
 // categories that say how you paid, not what for
 const VAGUE=['amazon'];
@@ -2055,7 +2056,7 @@ function monthSummary(list,s,pa,y,m){const cur=isCur();const aus=r2(s.hFix+s.hVa
 // merchants table for a date range
 function merchTable(from,to,lim){const fd=TX.length?TX[TX.length-1].d:from;const f=from<fd?fd:from;const tm=topMerchants(f,to,lim);if(!tm.length)return empty('Noch keine Daten.');
   const mon=Math.max(1,(daysBetween(to,f)+1)/30.44);
-  return `<div class="tablewrap"><table class="t"><thead><tr><th>Händler</th><th class="r">Käufe</th><th class="r">Summe</th><th class="r">pro Monat</th><th class="r">pro Kauf</th></tr></thead><tbody>${tm.map(x=>`<tr data-act="findMerchant" data-t="${esc(x.t)}" data-from="${f}" data-to="${to}" tabindex="0" title="Buchungen anzeigen"><td>${esc(x.t)}<small class="muted"> · ${esc(catName(x.c))}</small></td><td class="r">${x.n}×</td><td class="r amt">${eur(x.sum,0)}</td><td class="r amt">${eur(x.sum/mon,0)}</td><td class="r amt muted">${eur(x.sum/x.n)}</td></tr>`).join('')}</tbody></table></div>`}
+  return `<div class="tablewrap"><table class="t"><thead><tr><th>Händler</th><th class="r">Käufe</th><th class="r">Summe</th><th class="r">pro Monat</th><th class="r">pro Kauf</th></tr></thead><tbody>${tm.map(x=>`<tr data-act="findMerchant" data-t="${esc(x.t)}" data-from="${f}" data-to="${to}" tabindex="0" title="Buchungen anzeigen"><td>${esc(x.t)}<small class="muted"> · ${esc(catName(x.c))}</small></td><td class="r">${x.n}×</td><td class="r amt">${eur(x.sum,0)}</td><td class="r amt">${x.ms.size>1?eur(x.sum/mon,0):'<span class="muted" title="Nur in einem Monat gekauft">–</span>'}</td><td class="r amt muted">${eur(x.sum/x.n)}</td></tr>`).join('')}</tbody></table></div>`}
 function rMonth(){const {y,m}=S.sel;const list=monthTx(y,m);const s=stats(list);const pa=prevAvg(y,m);const cur=isCur();
   const aus=r2(s.hFix+s.hVar+s.hEin),fv=r2(s.hFix+s.hVar),rest=r2(s.inc-aus-s.spar);const rv=D.reviews[mkey(y,m)]?.note||'';
   const vs=pa?(pa.day?` bis zum ${pa.day}.`:''):'';const dif=(v,a)=>{const d=v-a;return Math.abs(d)<1?`wie sonst (${eur(a,0)})`:`${d>0?'+':'−'}${eur(Math.abs(d),0)} gegenüber sonst (${eur(a,0)}${vs})`};
@@ -2075,7 +2076,7 @@ function rMonth(){const {y,m}=S.sel;const list=monthTx(y,m);const s=stats(list);
 function yearTable(y){const rows={inc:{},fix:{},var:{},einm:{},spar:{}};const tot={inc:Array(13).fill(0),fix:Array(13).fill(0),var:Array(13).fill(0),einm:Array(13).fill(0),spar:Array(13).fill(0)};
   const T=today();for(const t of TX){if(!inY(t,y))continue;const k=t.k==='sparen'||t.k==='entnahme'?'spar':klass(t);if(!k)continue;const mi=+t.d.slice(5,7)-1;const v=k==='spar'?(t.k==='sparen'?t.a:-t.a):k==='inc'?t.a:net(t);const r=rows[k][t.c]=rows[k][t.c]||Array(13).fill(0);const inSum=t.d<=T;r[mi]+=v;tot[k][mi]+=v;if(inSum){r[12]+=v;tot[k][12]+=v}}
   const ix=avgIdx(y);const lastM=y===now().getFullYear()?now().getMonth()+1:12;
-  const num=v=>Math.abs(v)<0.5?'<span class="z">·</span>':N0.format(Math.round(v));
+  const num=v=>Math.abs(v)<0.5?'<span class="z">·</span>':N0.format(Math.round(v)).replace('-','−');
   const cells=(arr,k,c,cls='')=>arr.slice(0,12).map((v,mi)=>`<td class="r ${cls} ${mi+1>lastM?'fut':''}" ${Math.abs(v)>=0.5&&k!=='aus'?`data-act="cellTx" data-k="${k}" data-c="${c||''}" data-y="${y}" data-m="${mi+1}" title="${MONTHS[mi]}: Buchungen anzeigen"`:''}>${num(v)}</td>`).join('')+`<td class="r sum ${cls}" ${Math.abs(arr[12])>=0.5&&k!=='aus'?`data-act="cellTx" data-k="${k}" data-c="${c||''}" data-y="${y}" data-m="0" title="Buchungen ${y} anzeigen"`:''}>${num(arr[12])}</td><td class="r avg ${cls}">${num(avgOf(ix,i=>arr[i]))}</td>`;
   const sec=(k,label)=>{const cats=Object.entries(rows[k]).filter(([,r])=>Math.abs(r[12])>=0.5).sort((a,b)=>b[1][12]-a[1][12]);if(!cats.length)return '';
     return `<tr class="sh"><th scope="row"><i style="background:${KCOL[k]}"></i>${label}</th>${cells(tot[k],k,'','b')}</tr>${cats.map(([c,r])=>`<tr><th scope="row" class="cn">${esc(catName(c))}</th>${cells(r,k,c)}</tr>`).join('')}`};
@@ -2084,10 +2085,10 @@ function yearTable(y){const rows={inc:{},fix:{},var:{},einm:{},spar:{}};const to
    ${sec('inc','Einnahmen')}${sec('fix','Fixkosten')}${sec('var','Alltag')}${sec('einm','Unregelmäßige Ausgaben')}
    <tr class="tot"><th scope="row">Ausgaben gesamt</th>${cells(aus,'aus','','b')}</tr>
    ${sec('spar','Gespart & investiert')}
-   <tr class="tot rest"><th scope="row">Übrig</th>${rest.slice(0,12).map((v,mi)=>`<td class="r b ${mi+1>lastM?'fut':''}" style="${v<-0.5?'color:var(--red)':''}">${mi+1>lastM?'':num(v)}</td>`).join('')}<td class="r sum b" style="${rest[12]<-0.5?'color:var(--red)':''}">${num(rest[12])}</td><td class="r avg b">${num(avgOf(ix,i=>rest[i]))}</td></tr>
+   <tr class="tot rest"><th scope="row">Übrig</th>${rest.slice(0,12).map((v,mi)=>`<td class="r b ${mi+1>lastM?'fut':''}" style="${v<-0.5?'color:var(--red)':''}">${mi+1>lastM?'':num(v)}</td>`).join('')}<td class="r sum b" style="${rest[12]<-0.5?'color:var(--red)':''}">${num(rest[12])}</td><td class="r avg b" style="${avgOf(ix,i=>rest[i])<-0.5?'color:var(--red)':''}">${num(avgOf(ix,i=>rest[i]))}</td></tr>
   </tbody></table></div>`}
 function rYear(){const y=S.sel.y;const M=[];for(let m=1;m<=12;m++)M.push(stats(monthTx(y,m)));const T=today();const yl=TX.filter(t=>inY(t,y)&&t.d<=T);const fut=TX.filter(t=>inY(t,y)&&t.d>T).length;const all=stats(yl);const ix=avgIdx(y);
-  const typ=M.map(s=>s.inc).sort((a,b)=>a-b)[9]||0;const max=niceMax(Math.max(1,...M.map(s=>Math.max(s.hFix+s.hVar+Math.max(0,s.hEin),Math.min(s.inc,typ*1.2)))));
+  const incs=M.map(s=>s.inc).filter(v=>v>0).sort((a,b)=>b-a);const typ=incs.length>=4?incs[2]:Infinity;const max=niceMax(Math.max(1,...M.map(s=>Math.max(s.hFix+s.hVar+Math.max(0,s.hEin),Math.min(s.inc,typ*1.2)))));
   const chart=barChart({cols:MS,labels:MS,max,aria:'Einnahmen und Ausgaben pro Monat',series:[{name:'Fixkosten',col:'var(--c4)',get:i=>M[i].hFix},{name:'Alltag',col:'var(--c1)',get:i=>M[i].hVar},{name:'Unregelmäßig',col:'var(--c7)',get:i=>M[i].hEin}],line:{name:'Einnahmen',get:i=>M[i].inc}});
   const gs=Object.keys(all.grp).filter(g=>all.grp[g]>=0.5).sort((a,b)=>all.grp[b]-all.grp[a]);const rest=all.inc-all.aus-all.spar;
   const yTo=`${y}-12-31`<today()?`${y}-12-31`:today();
@@ -2098,7 +2099,7 @@ function rYear(){const y=S.sel.y;const M=[];for(let m=1;m<=12;m++)M.push(stats(m
   <section class="card"><div class="sec-h"><h2>Einnahmen und Ausgaben ${y}</h2><div class="legend"><span><i style="background:var(--c4)"></i>Fixkosten</span><span><i style="background:var(--c1)"></i>Alltag</span><span><i style="background:var(--c7)"></i>Unregelmäßig</span><span><i class="ln"></i>Einnahmen</span></div></div>${yl.length?chart:empty('Noch keine Buchungen in diesem Jahr.')}</section>
   <section class="card flush"><div class="sec-h pad"><div><h2>Haushaltsbuch ${y}</h2><span class="small muted">Beträge in Euro, auf ganze Euro gerundet – Summen aus den genauen Beträgen · Zahl anklicken zeigt die Buchungen</span></div></div>${yearTable(y)}</section>
   <div class="split ysplit"><section class="card flush"><div class="sec-h pad"><h2>Nach Bereich</h2><span class="small muted">größte zuerst</span></div><div class="tablewrap"><table class="t"><thead><tr><th>Bereich</th><th class="r">Summe</th><th class="r">Ø / Monat</th><th class="r">Anteil</th></tr></thead><tbody>${gs.map(g=>`<tr data-act="showGrp" data-g="${esc(g)}" data-range="jahr" tabindex="0" title="Buchungen anzeigen"><td><span class="cdot" style="background:${GCOL[Math.max(0,(D.settings.groups||[]).indexOf(g))%10]}"></span>${esc(g)}</td><td class="r amt">${eur(all.grp[g],0)}</td><td class="r amt">${eur(avgOf(ix,i=>M[i].grp[g]),0)}</td><td class="r amt muted">${all.aus?pct(all.grp[g]/all.aus):'–'}</td></tr>`).join('')}<tr class="tot"><td>Gesamt</td><td class="r amt">${eur(all.aus,0)}</td><td class="r amt">${eur(avgOf(ix,i=>M[i].aus),0)}</td><td></td></tr></tbody></table></div></section>
-  <section class="card flush"><div class="sec-h pad"><h2>Häufigste Händler ${y}</h2><span class="small muted">Fixkosten und Alltag</span></div>${merchTable(`${y}-01-01`,yTo,12)}</section></div>
+  <section class="card flush"><div class="sec-h pad"><h2>Top-Händler ${y}</h2><span class="small muted">nach Betrag · Fixkosten und Alltag, ohne Abos</span></div>${merchTable(`${y}-01-01`,yTo,12)}</section></div>
   <section class="card chartcard" id="yearchart">${chartCard()}</section>`}
 
 // ---------- view: Kategorien aufräumen ----------
@@ -2138,7 +2139,7 @@ function vSettings(){if(simple())return vSettingsSimple();const st=D.settings;co
    <label class="chk"><input type="checkbox" id="salNext" ${salaryNext()?'checked':''}> <span>Gehalt vom Monatsende zählt für den nächsten Monat<small>Kommt das Gehalt ab dem 25., bucht der Import es auf den 1. des nächsten Monats, und beim Eintragen schlägt die App das vor. So startest du jeden Monat mit dem vollen Betrag – z. B. Gehalt vom 28. März zählt für April.</small></span></label>
    <div class="btns"><button class="btn" type="button" data-act="nav" data-view="budget">Zum Budget</button></div></section>
   <section class="card"><h2>${mod('debts')?'Konten & Personen':'Konten'}</h2>
-   <div class="fl"><span>Konten</span><div id="accList" class="stack sm">${accs.map((a,i)=>accRow(a,i,(st.cashAccounts||[]).includes(a))).join('')}</div>
+   <div class="fl">${mod('debts')?'<span>Konten</span>':''}<div id="accList" class="stack sm">${accs.map((a,i)=>accRow(a,i,(st.cashAccounts||[]).includes(a))).join('')}</div>
     <div class="btns"><button class="btn sm" type="button" data-act="addAcc">+ Konto</button></div>
     <small class="muted">Umbenennen ändert auch alle Buchungen und Abos mit diesem Konto.${mod('check')?' „Im Abgleich“ = Stand vergleichst du jede Woche mit der Banking-App.':''} Feld leeren entfernt ein Konto (nur ohne Buchungen).</small></div>
    ${mod('debts')?`<label class="fl"><span>Personen für geteilte Kosten</span><input class="inp" id="ppl" value="${esc((st.people||[]).join(', '))}"></label>`:''}
@@ -2327,12 +2328,12 @@ function cBars(st){const to=today();let from=rangeFrom(st.range);if(from<firstDa
     g+=`<rect class="hb" x="${L+i*bw}" y="${T}" width="${bw}" height="${H-T-B}" fill="transparent" data-i="${i}"/>`});
   if(bud)g+=`<line x1="${L}" x2="${W-Rr}" y1="${Y(bud)}" y2="${Y(bud)}" stroke="var(--accent)" stroke-width="1.6" stroke-dasharray="6 5"/><text x="${L+6}" y="${Y(bud)-6}" class="acc">Budget ${short(bud)}</text>`;
   g+='</svg>';CH.bars={kind:'bars',buckets,weekly};
-  const full=buckets.filter(b=>b.to<=to||!weekly);const used=buckets.filter(b=>b.n);const avg=used.reduce((a,b)=>a+b.lauf,0)/Math.max(1,used.length);
-  const mx=buckets.slice().sort((a,b)=>b.aus-a.aus)[0];const mn=buckets.filter(b=>b.to<to&&b.n).slice().sort((a,b)=>a.aus-b.aus)[0];
-  const doneB=used.filter(b=>b!==buckets[buckets.length-1]);const r3=doneB.slice(-3),p3=doneB.slice(-6,-3);const a3=r3.reduce((a,b)=>a+b.lauf,0)/Math.max(1,r3.length),b3=p3.reduce((a,b)=>a+b.lauf,0)/Math.max(1,p3.length);const tr=p3.length&&b3?(a3-b3)/b3:null;
-  return {head:`<div class="clbl">Ø Fixkosten + Alltag pro ${weekly?'Woche':'Monat'}</div><div class="cbig">${eur(avg,0)}</div><div class="cchg muted">${bud?`Budget ${eur(bud,0)} · `:''}${used.length} ${weekly?(used.length===1?'Woche':'Wochen'):(used.length===1?'Monat':'Monate')}${used.length<buckets.length?' mit Buchungen':''}</div>`,tools:'',
+  const f1=firstDate();const whole=buckets.filter(b=>b.n&&b.to<to&&!(weekly&&b.from<f1));const used=whole.length?whole:buckets.filter(b=>b.n);const avg=used.reduce((a,b)=>a+b.lauf,0)/Math.max(1,used.length);
+  const mx=buckets.slice().sort((a,b)=>b.aus-a.aus)[0];const mn=whole.slice().sort((a,b)=>a.aus-b.aus)[0];
+  const doneB=whole;const r3=doneB.slice(-3),p3=doneB.slice(-6,-3);const a3=r3.reduce((a,b)=>a+b.lauf,0)/Math.max(1,r3.length),b3=p3.reduce((a,b)=>a+b.lauf,0)/Math.max(1,p3.length);const tr=p3.length===3&&b3?(a3-b3)/b3:null;
+  return {head:`<div class="clbl">Ø Fixkosten + Alltag pro ${weekly?'Woche':'Monat'}</div><div class="cbig">${eur(avg,0)}</div><div class="cchg muted">${bud?`Budget ${eur(bud,0)} · `:''}${used.length} ${weekly?(used.length===1?'Woche':'Wochen'):(used.length===1?'Monat':'Monate')}${whole.length&&buckets.some(b=>b.n&&b.to>=to)?(weekly?' · ohne die laufende':' · ohne den laufenden'):''}</div>`,tools:'',
     body:g+`<div class="legend"><span><i style="background:var(--c4)"></i>Fixkosten</span><span><i style="background:var(--c1)"></i>Alltag</span><span><i style="background:var(--c7)"></i>Unregelmäßig</span>${bud?'<span><i class="ln dash"></i>Budget (Fixkosten + Alltag)</span>':''}<span class="muted" style="margin-left:auto">Balken anklicken = Buchungen</span></div>`,
-    kpis:`<div class="kpis row4">${kpi(`Ø Fixkosten + Alltag pro ${weekly?'Woche':'Monat'}`,eur(avg,0),bud?(avg>bud?`${eur(avg-bud,0)} über Budget`:`${eur(bud-avg,0)} unter Budget`):'')}${kpi(`Teuerster ${weekly?'Woche':'Monat'}`,mx?eur(mx.aus,0):'–',mx?(weekly?`ab ${fmtDate(mx.from)}`:`${MONTHS[mx.m-1]} ${mx.y}`):'')}${kpi(`Günstigster ${weekly?'Woche':'Monat'}`,mn?eur(mn.aus,0):'–',mn?(weekly?`ab ${fmtDate(mn.from)}`:`${MONTHS[mn.m-1]} ${mn.y}`):'')}${kpi('Trend Fixkosten + Alltag',tr==null?'–':(tr>0?'+':'')+pct(tr),`letzte 3 vs. 3 davor`,tr==null?'':`color:${tr>0?'var(--red)':'var(--ok)'}`)}</div>`}}
+    kpis:`<div class="kpis row4">${kpi(`Ø Fixkosten + Alltag pro ${weekly?'Woche':'Monat'}`,eur(avg,0),bud?(avg>bud?`${eur(avg-bud,0)} über Budget`:`${eur(bud-avg,0)} unter Budget`):'')}${kpi(weekly?'Teuerste Woche':'Teuerster Monat',mx?eur(mx.aus,0):'–',mx?(weekly?`ab ${fmtDate(mx.from)}`:`${MONTHS[mx.m-1]} ${mx.y}`):'')}${kpi(weekly?'Günstigste Woche':'Günstigster Monat',mn?eur(mn.aus,0):'–',mn?(weekly?`ab ${fmtDate(mn.from)}`:`${MONTHS[mn.m-1]} ${mn.y}`):'')}${kpi('Trend Fixkosten + Alltag',tr==null?'–':(tr>0?'+':'')+pct(tr),tr==null?`ab 6 abgeschlossenen ${weekly?'Wochen':'Monaten'}`:'letzte 3 vs. 3 davor',tr==null?'':`color:${tr>0?'var(--red)':'var(--ok)'}`)}</div>`}}
 
 // ----- overview: everyday spending ('Alltag') per week, the last 8 weeks up to the selected month –
 // unlike a running total for the month it says something on any day, also at the start of a month
@@ -2349,13 +2350,13 @@ function cWeeks(){const {y,m}=S.sel;const end=[monthEnd(y,m),today()].sort()[0];
   const dm=d=>`${+d.slice(8)}.${+d.slice(5,7)}.`;
   let g=`<svg class="chart sm" viewBox="0 0 ${VW} ${VH}" role="img" aria-label="Alltagsausgaben pro Woche" data-chart="wochen">`;
   for(const v of yt)g+=`<line x1="${L}" x2="${VW-R}" y1="${Y(v)}" y2="${Y(v)}" class="grid"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${short(v)}</text>`;
-  W.forEach((w,j)=>{const i=j+off;const x=L+i*bw+bw*.16,bwid=bw*.68;const y1=Y(w.v);
+  let lab='';W.forEach((w,j)=>{const i=j+off;const x=L+i*bw+bw*.16,bwid=bw*.68;const y1=Y(w.v);
     g+=`<rect x="${x}" y="${y1}" width="${bwid}" height="${Math.max(0,Y(0)-y1)}" rx="3" fill="var(--c1)" ${w.part?'fill-opacity=".45"':''}/>`;
-    if(bw>=40&&w.v>=0.5)g+=`<text x="${x+bwid/2}" y="${y1-5}" text-anchor="middle" class="${w.part?'':'strong'}">${(l=>l.length*6.6<=bw-4?l:short(w.v))(eur(Math.round(w.v),0))}</text>`;
+    if(bw>=40&&w.v>=0.5)lab+=`<text x="${x+bwid/2}" y="${y1-5}" text-anchor="middle" class="hal ${w.part?'':'strong'}">${(l=>l.length*6.6<=bw-4?l:short(w.v))(eur(Math.round(w.v),0))}</text>`;
     g+=`<text x="${L+i*bw+bw/2}" y="${VH-6}" text-anchor="middle" class="${w.part?'strong':''}">${w.part&&w.to===today()?'jetzt':dm(w.from)}</text>`;
     g+=`<rect class="hb" x="${L+i*bw}" y="${T}" width="${bw}" height="${VH-T-Bt}" fill="transparent" data-i="${j}"/>`});
-  if(ref)g+=`<line x1="${L}" x2="${VW-R}" y1="${Y(ref)}" y2="${Y(ref)}" stroke="${B?'var(--amber)':'var(--ink3)'}" stroke-width="1.5" stroke-dasharray="6 5"/>`;
-  g+='</svg>';
+  if(ref)g+=`<line x1="${L}" x2="${VW-R}" y1="${Y(ref)}" y2="${Y(ref)}" stroke="${B?'var(--amber)':'var(--ink3)'}" stroke-width="1.5" stroke-dasharray="6 5" pointer-events="none"/>`;
+  g+=lab+'</svg>';
   CH.wochen={kind:'wbars',weeks:W,ref,B,live:end===today()};
   const legend=`<div class="legend sm"><span><i style="background:var(--c1)"></i>Alltag pro Woche</span>${ref?`<span><i class="ln dash ${B?'amb':'gry'}"></i>${B?'Budget pro Woche':`Ø ${full.length} ${full.length===1?'Woche':'Wochen'}`} ${eur(ref,0)}</span>`:''}${W.some(w=>w.part)?`<span class="muted">heller Balken = ${end===today()?'Woche läuft noch':'Woche nur bis Monatsende'}</span>`:''}</div>`;
   return {svg:g,legend}}
@@ -2418,6 +2419,9 @@ function flowSvg(list,ctx){const by=!simple()&&S.flowBy==='art'?'art':'bereich';
   for(const g of groups)addGroup('g'+g,by==='art'?KL[g]:g,gcol(g),out[g],by==='art'?`data-act="hhShow" data-k="${g}" ${yAttr}`:`data-act="showGrp" data-g="${esc(g)}" ${yAttr}`,by==='art'?g:'all');
   addGroup('gspar',by==='art'?KL.spar:'Sparen & Investieren','var(--save)',spar,`data-act="hhShow" data-k="spar" ${yAttr}`,'spar');
   return drawFlow(c0,c2,c3,yAttr)}
+// width of a label in the diagram (same font as the page), so nothing is cut off or runs into the next column
+let MCTX=null;const txtW=(s,font)=>{MCTX=MCTX||document.createElement('canvas').getContext('2d');MCTX.font=`${font} ${getComputedStyle(document.body).fontFamily}`;return MCTX.measureText(s).width};
+const fitTxt=(s,max,font)=>{if(txtW(s,font)<=max)return s;let n=s.length-1;while(n>3&&txtW(s.slice(0,n).trimEnd()+'…',font)>max)n--;return s.slice(0,n).trimEnd()+'…'};
 // draws the four columns: sources → Verfügbar → groups → categories
 function drawFlow(c0,c2,c3,yAttr,plan){
   const inSum=c0.reduce((a,x)=>a+x.v,0),outSum=c2.reduce((a,x)=>a+x.v,0),rest=inSum-outSum;
@@ -2426,8 +2430,9 @@ function drawFlow(c0,c2,c3,yAttr,plan){
   if(!c0.length&&!c2.length)return empty(plan?'Noch kein Plan: trag im Budget dein Einkommen ein und leg fixe Zahlungen an.':'Noch keine Einnahmen oder Ausgaben in diesem Zeitraum.');
   const total=Math.max(inSum,outSum);const c1=[{id:'mid',l:'Verfügbar',v:total,col:'var(--ink2)',act:plan?'':`data-act="hhShow" data-k="inc" ${yAttr}`}];
   // layout: the money scale is fixed, small blocks get at least one text line of room (like the big poster charts)
-  const cols=[c0,c1,c2,c3];const W=1000,NW=14,PAD=30,L=12,R=236;const MIN=[38,0,38,19],GAP=[10,0,8,3];
-  const xs=[L,0,0,W-R-NW];xs[1]=L+(xs[3]-L)*0.37;xs[2]=L+(xs[3]-L)*0.7;
+  const cols=[c0,c1,c2,c3];const W=1000,NW=14,PAD=44,L=12,R0=236;const amW=v=>txtW(eur(v,0),'700 14px');
+  const R=Math.min(330,Math.max(R0,...c3.map(n=>Math.min(230,txtW(n.l,'400 14px'))+amW(n.v)+24)));const MIN=[38,0,38,19],GAP=[10,0,8,3];
+  const xs=[L,0,0,W-R-NW],X0=W-R0-NW-L;xs[1]=L+X0*0.37;xs[2]=L+X0*0.7;
   const kv=Math.max(280,Math.min(560,140+c3.length*14))/Math.max(1,total);
   const ext=cols.map((c,ci)=>c.reduce((a,n)=>a+Math.max(MIN[ci],Math.max(3,n.v*kv)),0)+GAP[ci]*Math.max(0,c.length-1));const H=Math.max(300,...ext)+2*PAD;
   cols.forEach((c,ci)=>{let y=(H-ext[ci])/2;c.forEach(n=>{const h=Math.max(3,n.v*kv),slot=Math.max(MIN[ci],h);n.x=xs[ci];n.h=h;n.y=y+(slot-h)/2;n.oi=0;n.oo=0;y+=slot+GAP[ci]})});
@@ -2435,13 +2440,14 @@ function drawFlow(c0,c2,c3,yAttr,plan){
   const link=(a,b,v,col)=>{const h=Math.max(1,v*kv);const y0=a.y+a.oo,y1=b.y+b.oi;a.oo+=h;b.oi+=h;links.push({x0:a.x+NW,y0,x1:b.x,y1,h,col,t:`${a.l} → ${b.l}: ${eur(v,0)}`})};
   for(const n of c0)link(n,c1[0],n.v,n.col);for(const n of c2)link(c1[0],n,n.v,n.col);for(const n of c3)link(byId[n.par],n,n.v,n.col);
   const band=l=>{const xm=(l.x0+l.x1)/2;return `M${l.x0},${l.y0}C${xm},${l.y0} ${xm},${l.y1} ${l.x1},${l.y1}L${l.x1},${l.y1+l.h}C${xm},${l.y1+l.h} ${xm},${l.y0+l.h} ${l.x0},${l.y0+l.h}Z`};
-  const cut=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
   // incomes: name and amount to the right of the block; areas: to the left (two lines each); Budget: above; categories: one line on the right
   const label=(n,ci)=>{const y=n.y+n.h/2;
-    if(ci===1)return `<text x="${n.x+NW/2}" y="${n.y-10}" text-anchor="middle" class="halo"><tspan class="nm b">${esc(n.l)}</tspan><tspan class="am" dx="6">${eur(n.v,0)}</tspan></text>`;
-    if(ci===3)return `<text x="${n.x+NW+8}" y="${y}" dy=".35em" class="sm"><tspan class="nm">${esc(cut(n.l,30))}</tspan><tspan class="am" dx="6">${eur(n.v,0)}</tspan></text>`;
+    if(ci===1){// two lines above the bar, ending at its right edge – below it when an income label is already there
+      const x=n.x+NW,hit=c0.some(k=>{const ky=k.y+k.h/2;return ky+18>n.y-42&&ky-18<n.y-4&&k.x+NW+8+Math.max(txtW(k.l,'650 15px'),110)>x-Math.max(txtW(n.l,'650 15px'),txtW(eur(n.v,0),'700 15px'))-6});const ty=hit?n.y+n.h+20:n.y-25;
+      return `<text text-anchor="end" class="halo"><tspan class="nm b" x="${x}" y="${ty}">${esc(n.l)}</tspan><tspan class="am" x="${x}" y="${ty+16}">${eur(n.v,0)}</tspan></text>`}
+    if(ci===3)return `<text x="${n.x+NW+8}" y="${y}" dy=".35em" class="sm"><tspan class="nm">${esc(fitTxt(n.l,R-24-amW(n.v),'400 14px'))}</tspan><tspan class="am" dx="6">${eur(n.v,0)}</tspan></text>`;
     const left=ci===2,x=left?n.x-8:n.x+NW+8;
-    return `<text text-anchor="${left?'end':'start'}" class="halo"><tspan class="nm b" x="${x}" y="${y-3}">${esc(cut(n.l,left?26:30))}</tspan><tspan class="am" x="${x}" y="${y+13}">${eur(n.v,0)}${total&&n.id!=='mid'?` · ${pct(n.v/total)}`:''}</tspan></text>`};
+    return `<text text-anchor="${left?'end':'start'}" class="halo"><tspan class="nm b" x="${x}" y="${y-3}">${esc(fitTxt(n.l,left?xs[2]-xs[1]-NW-14:xs[1]-L-NW-14,'650 15px'))}</tspan><tspan class="am" x="${x}" y="${y+13}">${eur(n.v,0)}${total&&n.id!=='mid'?` · ${pct(n.v/total)}`:''}</tspan></text>`};
   return `<div class="flowwrap"><svg class="sankey" viewBox="0 0 ${W} ${Math.round(H)}" role="img" aria-label="Finanzfluss: woher das Geld kam und wohin es ging">
    ${links.map(l=>`<path class="lnk" d="${band(l)}" fill="${l.col}"><title>${esc(l.t)}</title></path>`).join('')}
    ${cols.map(c=>c.map(n=>`<rect ${n.act} x="${n.x}" y="${n.y}" width="${NW}" height="${n.h}" rx="3" fill="${n.col}" class="${n.act?'click':''}"><title>${esc(n.l)}: ${eur(n.v,0)}${total?` (${pct(n.v/total)})`:''}</title></rect>`).join('')).join('')}
@@ -3261,8 +3267,17 @@ document.addEventListener('keydown',e=>{if(S.phase!=='ready')return;const tag=(e
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>render());
 
 // ---------- boot ----------
-let lastDay=today();
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||S.phase!=='ready')return;const d=today();if(d!==lastDay){lastDay=d;runAbos();render()}});
+let lastDay=today(),lastAct=Date.now();
+const IDLE=6e5;
+// a new day while the app stays open: the entry date and the shown month move along, due payments are booked.
+// Whoever is typing right now is left alone – the switch waits until nothing was touched for ten minutes.
+function dayCheck(){const d=today();if(d===lastDay||S.phase!=='ready'||S.drawer||Date.now()-lastAct<IDLE)return;const old=lastDay;lastDay=d;
+  if(S.entry&&S.entry.d===old){S.entry.d=d;S.entry.dupOk=false}
+  if(mkey(S.sel.y,S.sel.m)===old.slice(0,7))S.sel={y:+d.slice(0,4),m:+d.slice(5,7)};
+  runAbos();render()}
+for(const ev of ['pointerdown','keydown'])document.addEventListener(ev,()=>{const n=Date.now();if(today()!==lastDay&&n-lastAct>=IDLE)dayCheck();lastAct=n},true);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')dayCheck()});
+window.addEventListener('focus',dayCheck);setInterval(dayCheck,30000);
 function afterLoad(){S.loadErr=null;applyTheme();render();setTimeout(runAbos,300)}
 // If the browser closed the app while reopening the remembered folder last time, skip it once and ask for the folder again.
 // sample book (separate demo file): data comes with the page, nothing is read or saved
