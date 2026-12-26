@@ -368,6 +368,7 @@ func logic() -> void:
 	bars5.free()
 	b.free()
 	_gleiche_werte()
+	_gleiche_gruppe()
 	_knoepfe_und_gegner()
 	# Fortschritt und Speichern
 	var out := ProgressionManager.book({"mode": "feldzug", "level": "l01", "difficulty": "ruhig", "won": true, "hp_share": 0.9, "damage_share": 1.0, "wave": 0})
@@ -492,3 +493,40 @@ func _knoepfe_und_gegner() -> void:
 	print("Messung Computergegner: Truppen in 240 s %s" % [kinds.keys()])
 	ok(kinds.size() >= 4, "Computer setzt verschiedene Truppen ein: %s" % [kinds.keys()])
 	b.free()
+
+
+## Fünf gleiche Truppen gegen ein festes Ziel: In alter und neuer Grafik greifen gleich viele an
+func _gleiche_gruppe() -> void:
+	for id: String in HdArt.UNITS:
+		var got := []
+		for env: String in ["herbstmuendung", "rotfels"]:
+			var b := battle({"mode": "frei", "env": env, "difficulty": "ruhig"})
+			b.tide.steady = true
+			b.wind = 0
+			var us := []
+			for q in 5:
+				var a: Unit = b.spawn_unit(id, 0)
+				a.position.x = 540.0 - q * 40.0
+				us.append(a)
+			var e: Unit = b.spawn_unit("schwert", 1)
+			e.max_hp = 1000000.0
+			e.hp = e.max_hp
+			var n := 0
+			var who := {}
+			for k in 60 * 34:
+				e.position.x = 820.0
+				e.attack_t = 9.0
+				b.ai.budget = 0.0
+				b.ai.fire_t = 9.0
+				for a: Unit in us:
+					a.hp = a.max_hp
+				b.step(1.0 / 60.0)
+				if k >= 60 * 14:
+					for a: Unit in us:
+						if is_equal_approx(a.attack_t, float(a.d["interval"])):
+							n += 1
+							who[a] = true
+			got.append([n, who.size()])
+			b.free()
+		print("Messung Gruppe %s, fünf Mann [Angriffe in 20 s, wie viele kämpfen]: alt %s, neu %s" % [id, got[0], got[1]])
+		ok(got[0][1] == got[1][1] and absf(got[0][0] - got[1][0]) <= maxf(5.0, got[0][0] * 0.06), "Gruppe %s kämpft gleich: %s / %s" % [id, got[0], got[1]])

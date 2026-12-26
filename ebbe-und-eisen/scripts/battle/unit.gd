@@ -25,6 +25,9 @@ var rooted := 0.0
 var burning := 0.0
 var lane := 0.0
 var lane_goal := 0.0
+## Reihenordnung ist nur Darstellung: So weit stünde die Figur nach den Regeln vor ihrem gezeichneten Platz.
+## Reichweite und Angriff rechnen mit dieser Stelle, deshalb kämpfen wie im alten Zeichenstil alle mit.
+var lead := 0.0
 var dead := false
 var dead_t := 0.0
 var moving := false
@@ -141,7 +144,7 @@ func _formed() -> bool:
 
 ## Abstand, den ein nachrückender Kamerad halten muss: in derselben Reihe zwei Körperbreiten, sonst eine.
 func _spacing(o: Unit) -> float:
-	return float(d["size"][0]) * SIZE * (1.95 if absf(o.lane - lane) < 5.0 else 1.1)
+	return float(d["size"][0]) * SIZE * (1.95 if absf(o.lane - lane) < 5.0 else 0.7 if id == "reiter" else 1.1)
 
 
 func _blocked() -> bool:
@@ -193,19 +196,17 @@ func _step_ground(dt: float) -> void:
 		return  # Schwung zu Ende führen, auch wenn der Gegner schon gefallen ist
 	var target: Unit = battle.nearest_enemy(self, AIR_RANGE)
 	var reach := float(d["range"])
-	if _formed():
-		# Wer schräg hinter dem Vordermann steht, kämpft mit; alle weiteren warten.
-		reach += minf(28.0, float(d["size"][0]) * SIZE * 1.15)
-		if not _blocked():
-			reach = float(d["range"])
+	var at_x := position.x + lead * dir
 	if target != null:
-		var gap := absf(target.position.x - position.x) - (float(target.d["size"][0]) * SIZE * 0.3)
+		var gap := (target.position.x - at_x) * dir if lead > 0.0 else absf(target.position.x - at_x)
+		gap -= float(target.d["size"][0]) * SIZE * 0.3
 		if gap <= (AIR_RANGE if target.is_flying() else reach):
 			_engage()
 			_attack_unit(target)
+			_close_up(dt)
 			return
 	var fort: Fortress = battle.enemy_fort(team)
-	if fort != null and (fort.front_x() - position.x) * dir <= reach:
+	if fort != null and (fort.front_x() - at_x) * dir <= reach:
 		if d.get("thief", false) and battle.try_steal(self):
 			return
 		_engage()
@@ -218,14 +219,27 @@ func _step_ground(dt: float) -> void:
 				fort.hit(castle_damage, at)
 				battle.effects.debris(at, fort.stone_color(), 5, 90.0)
 				battle.sound("mauer", 0.6)
+		_close_up(dt)
 		return
 	engaged = false
 	if _formed() and _blocked():
+		lead += _ground_speed() * dt
 		return
 	moving = true
 	if _formed():
 		_sidestep(dt)
 	position.x += dir * _ground_speed() * dt
+
+
+## Rückt zwischen zwei Schlägen auf, sobald vorn Platz ist.
+func _close_up(dt: float) -> void:
+	if lead <= 0.0 or not _formed() or attack_t < float(HdArt.WINDUP[id]) + 0.05 or float(d["interval"]) - attack_t < float(HdArt.FOLLOW[id]) or _blocked():
+		return
+	var way := minf(lead, _ground_speed() * dt)
+	moving = true
+	lead -= way
+	_sidestep(dt)
+	position.x += dir * way
 
 
 func _ground_speed() -> float:
@@ -238,6 +252,7 @@ func _ground_speed() -> float:
 ## Mit der erbeuteten Laterne zurück zur eigenen Festung.
 func _carry_home(dt: float) -> void:
 	moving = true
+	lead = 0.0
 	scale.x = -dir * SIZE
 	position.x -= dir * _ground_speed() * 0.8 * dt
 	if (position.x - battle.forts[team].front_x()) * dir <= 0.0:

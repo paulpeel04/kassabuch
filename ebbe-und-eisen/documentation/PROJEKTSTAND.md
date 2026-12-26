@@ -49,7 +49,13 @@ Noch nicht vorhanden: ⬜ Heißluftballon, ⬜ Luftschiff, ⬜ rollende Armbrust
 | Werkstatt mit Verbesserungen, Speicherstand, drei Schwierigkeitsgrade | ✅ |
 | Truppenwerte und Preise | ✅ seit Beginn der Grafikarbeit nicht geändert |
 
-Nur in Szenen mit neuer Grafik gibt es zusätzlich die Reihenordnung: Truppen halten Abstand, laufen in drei Reihen und führen einen begonnenen Hieb zu Ende. Sie wurde für die Lesbarkeit des Schwertkämpfers eingeführt und beeinflusst, wie viele Kämpfer gleichzeitig zuschlagen.
+In Szenen mit neuer Grafik stehen die Truppen in drei Reihen mit Abstand. Das ist nur Darstellung: Für Reichweite und Angriff zählt die Stelle nach den alten Regeln. Gemessen mit einer und mit fünf Truppen je Art: gleich viele Angriffe, gleich viele Kämpfer wie im alten Zeichenstil.
+
+Verbleibende Unterschiede in der neuen Grafik:
+
+- Vor dem ersten Schlag wird ausgeholt (je nach Truppe 0,3 bis 0,9 Sekunden), damit Bild und Schaden zusammenpassen. Danach ist der Takt gleich.
+- Ein begonnener Hieb wird zu Ende geführt (0,3 bis 0,55 Sekunden), bevor die Figur weitergeht.
+- Weil Figuren mit Abstand stehen, trifft eine Explosion weniger von ihnen auf einmal.
 
 ## 5. Menüs, Ton, Plattformen
 
