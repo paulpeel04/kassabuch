@@ -178,7 +178,27 @@ func logic() -> void:
 	run(b, 40)
 	ok(b.forts[0].hp < b.forts[0].max_hp or b.forts[1].hp < b.forts[1].max_hp, "Gefecht in der neuen Szene läuft")
 	for u: Unit in b.units:
-		ok(HdArt.frame_of(u) >= 0 and HdArt.frame_of(u) < 23, "Bildnummer " + u.id)
+		ok(HdArt.frame_of(u) >= 0 and HdArt.frame_of(u) < 44, "Bildnummer " + u.id)
+	b.free()
+	# Schwertkämpfer: alle fünf Bilderfolgen kommen im echten Gefecht vor
+	b = battle({"mode": "frei", "env": "rotfels", "difficulty": "ruhig"})
+	var a := b.spawn_unit("schwert", 0)
+	var e := b.spawn_unit("schwert", 1)
+	a.position.x = 600.0
+	e.position.x = 680.0
+	e.hp = e.max_hp * 0.8
+	var seen := {}
+	for k in 420:
+		if k == 200:
+			a.root(1.0)
+		b.step(1.0 / 60.0)
+		for u: Unit in [a, e]:
+			if is_instance_valid(u):
+				seen[HdArt.frame_of(u)] = true
+	for part: String in ["steh", "lauf", "hieb", "treffer", "tod"]:
+		var r: Array = HdArt.ANIM["schwert"][part]
+		var n := range(r[0], r[0] + r[1]).filter(func(f: int) -> bool: return seen.has(f)).size()
+		ok(n >= ceili(r[1] * 0.5), "Bilderfolge %s: %d von %d" % [part, n, r[1]])
 	b.free()
 	# Fortschritt und Speichern
 	var out := ProgressionManager.book({"mode": "feldzug", "level": "l01", "difficulty": "ruhig", "won": true, "hp_share": 0.9, "damage_share": 1.0, "wave": 0})

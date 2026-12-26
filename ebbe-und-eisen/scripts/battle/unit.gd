@@ -6,6 +6,8 @@ const WADE_FACTOR := 0.32
 const AIR_RANGE := 330.0
 ## Zeichengröße; die Trefferfläche wächst mit.
 const SIZE := 1.35
+## So lange zeigt die Figur, dass sie getroffen wurde. Nur Darstellung.
+const HURT_TIME := 0.26
 
 var battle: Node
 var id := ""
@@ -27,6 +29,7 @@ var dead_t := 0.0
 var moving := false
 var fly_y := 0.0
 var flash := 0.0
+var hurt_t := 0.0
 var carrying := false
 
 
@@ -78,6 +81,8 @@ func center() -> Vector2:
 func hit(amount: float, missile := false) -> void:
 	if dead:
 		return
+	if hurt_t <= 0.0:
+		hurt_t = HURT_TIME
 	if missile:
 		amount *= float(d["armor"])
 	hp -= amount
@@ -93,6 +98,7 @@ func root(seconds: float) -> void:
 
 func step(dt: float) -> void:
 	flash = move_toward(flash, 0.0, dt * 5.0)
+	hurt_t = maxf(0.0, hurt_t - dt)
 	swing = move_toward(swing, 0.0, dt * 3.2)
 	if dead:
 		dead_t += dt
@@ -195,7 +201,7 @@ func _step_flying(dt: float) -> void:
 func _draw() -> void:
 	var fade := 1.0
 	if dead:
-		fade = clampf(1.6 - dead_t, 0.0, 1.0)
+		fade = clampf((1.6 - dead_t) * (2.5 if battle.hd else 1.0), 0.0, 1.0)
 	self_modulate = Color(1, 1, 1, fade)
 	if battle.hd and id in HdArt.UNITS:
 		HdArt.draw_unit(self, self)

@@ -13,7 +13,6 @@ const ZONES := [
 ]
 const UNITS := ["schwert", "bogen", "katapult"]
 const FRAME := Vector2(357, 273)
-const COLS := 6
 static var _cache := {}
 static var _add: CanvasItemMaterial
 
@@ -126,8 +125,19 @@ static func flames(ci: CanvasItem, at: Vector2, s: float, t: float) -> void:
 
 # --- Einheiten -------------------------------------------------------------
 
-## Bilderfolge: 0 stehen, 1–8 laufen, 9–14 Angriff, 15 Abwehr, 16 Treffer, 17–22 Tod
+## Bilderfolgen je Figur: [erstes Bild, Anzahl], dazu Spalten im Bilderbogen
+const ANIM := {
+	"schwert": {"cols": 8, "steh": [0, 8], "lauf": [8, 12], "hieb": [20, 10], "treffer": [30, 4], "tod": [34, 10]},
+	"bogen": {"cols": 6, "steh": [0, 1], "lauf": [1, 8], "hieb": [9, 6], "treffer": [16, 1], "tod": [17, 6]},
+}
+
+static func _pick(id: String, part: String, share: float) -> int:
+	var a: Array = ANIM[id][part]
+	return a[0] + clampi(int(share * a[1]), 0, a[1] - 1)
+
 static func frame_of(u: Unit) -> int:
+	if u.id == "schwert":
+		return _sword_frame(u)
 	if u.dead:
 		return 17 + mini(5, int(u.dead_t * 9.0))
 	if u.flash > 0.55:
@@ -135,9 +145,23 @@ static func frame_of(u: Unit) -> int:
 	if u.moving:
 		return 1 + posmod(int(u.walk_t * 8.0 / TAU), 8)
 	var since := float(u.d["interval"]) - u.attack_t
-	if u.id == "schwert":
-		return 12 + int(since / 0.09) if since < 0.27 else (10 + int((0.24 - u.attack_t) / 0.121) if u.attack_t < 0.24 else 15)
 	return 13 if since < 0.16 else (14 if since < 0.4 else (10 + clampi(int((0.8 - u.attack_t) / 0.27), 0, 2) if u.attack_t < 0.8 else 9))
+
+## Der Treffer fällt auf Bild 5 der Hiebfolge: davor Ausholen, danach Durchziehen und zurück in Deckung.
+static func _sword_frame(u: Unit) -> int:
+	if u.dead:
+		return _pick(u.id, "tod", u.dead_t / 0.85)
+	var since := float(u.d["interval"]) - u.attack_t
+	var fighting := not u.moving and u.attack_t > 0.0
+	if fighting and since < 0.32:
+		return _pick(u.id, "hieb", 0.5 + since / 0.64)
+	if u.hurt_t > 0.0:
+		return _pick(u.id, "treffer", 1.0 - u.hurt_t / Unit.HURT_TIME)
+	if u.moving:
+		return _pick(u.id, "lauf", fposmod(u.walk_t / TAU, 1.0))
+	if fighting and u.attack_t < 0.34:
+		return _pick(u.id, "hieb", 0.5 - u.attack_t / 0.68)
+	return _pick(u.id, "steh", fposmod(u.walk_t * 0.5, 1.0))
 
 static func draw_unit(ci: CanvasItem, u: Unit) -> void:
 	var k := 1.0 / Unit.SIZE
@@ -157,8 +181,9 @@ static func shadow(ci: CanvasItem, r: float) -> void:
 static func draw_frame(ci: CanvasItem, id: String, team: int, i: int, at: Vector2, k: float) -> void:
 	# Kamera: x -1,95..1,45 m, z -0,18..2,42 m bei 105 Bildpunkten je Meter
 	var o := Vector2(1.95, 2.42) * 105.0
+	var cols: int = ANIM[id]["cols"]
 	ci.draw_set_transform(at, 0.0, Vector2(k, k))
-	ci.draw_texture_rect_region(tex("%s_%d" % [id, team]), Rect2(-o, FRAME), Rect2(Vector2(i % COLS, i / COLS) * FRAME, FRAME))
+	ci.draw_texture_rect_region(tex("%s_%d" % [id, team]), Rect2(-o, FRAME), Rect2(Vector2(i % cols, i / cols) * FRAME, FRAME))
 	ci.draw_set_transform(Vector2.ZERO)
 
 ## Katapult aus Rädern, Arm und Gestell. since = Sekunden seit dem Schuss.

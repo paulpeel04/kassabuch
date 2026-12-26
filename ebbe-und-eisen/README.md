@@ -57,3 +57,5 @@ Im Hauptmenü „Neue Grafik testen“. Die Umgebung `rotfels` in `data/environm
 - Vergleichsbilder: `godot --fixed-fps 60 --path . res://tests/szene.tscn -- <ordner>`
 - Der dritte runde Knopf oben links schaltet nur zum Testen die Schadenszustände durch.
 - Schrift Cinzel: SIL Open Font License, siehe `assets/fonts/LIZENZ_Cinzel_OFL.txt`.
+- Schwertkämpfer: `tools/blender/schwertkaempfer.py <team> <ordner>` erzeugt 44 Bilder je Seite (Stehen 8, Laufen 12, Hieb 10, Treffer 4, Tod 10). Aufteilung im Bilderbogen: `ANIM` in `scripts/art/hd_art.gd`.
+- Bilder eines Zweikampfs: `godot --fixed-fps 60 --path . res://tests/figur.tscn -- <ordner>`
