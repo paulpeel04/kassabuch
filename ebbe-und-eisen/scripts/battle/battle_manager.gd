@@ -90,10 +90,9 @@ func _ready() -> void:
 		world.add_child(sea)
 		sea.setup(self)
 		# Felskanten liegen vor dem Wasser
-		for side in 2:
-			var edge := HdBackdrop.cliff_edge(side)
-			edge.z_index = 15
-			world.add_child(edge)
+		var edge := HdBackdrop.front()
+		edge.z_index = 15
+		world.add_child(edge)
 	if hd:
 		var bars := HdHud.Bars.new()
 		bars.battle = self

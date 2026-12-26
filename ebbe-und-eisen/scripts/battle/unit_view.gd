@@ -56,7 +56,7 @@ func _init(unit: Unit) -> void:
 	var n: int = u.battle.count_spawn(u.team, u.id)
 	lane = LANES_BIG[n % 2] if big() else LANES[n % 3]
 	lane_goal = lane
-	look = (n + n / 3) % 3
+	look = (n + n / 3) % HdArt.LOOKS
 	way = n * 7.0
 
 

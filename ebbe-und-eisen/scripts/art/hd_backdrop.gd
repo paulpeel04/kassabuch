@@ -1,36 +1,17 @@
 class_name HdBackdrop
 extends Node2D
-## Landschaft in Ebenen: Himmel, Wolken, Berge, Meer, Steindamm, Klippen.
+## Landschaft von Rotfels: ein gemaltes Bild mit Himmel, Bergen, Felsen und Brücke (tools/szene_paket.py).
 
-const L := -520.0
-const W := 2320.0
-const HORIZON := 506.0
-
-## Unbewegte Ebenen vor und hinter dem Meer, jeweils nur einmal gezeichnet
+## Lage des Bildes in der Welt. Rot steht im Bild links, in der Welt rechts: deshalb gespiegelt.
+const PLACE := Rect2(-90.0, -368.0, 1460.0, 1726.0 / 1.5)
+const FRONT_Y := 582.0
 var _far: Still
-var _near: Still
 
 func setup() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_far = Still.new()
-	_far.span = Vector2(-1000.0, HORIZON + 8.0)
 	add_child(_far)
-	_rect(_far.root, "himmel", Rect2(L, HORIZON - 0.80 * 1180.0, W, 1180.0), Color(0.93, 0.91, 0.89))
-	_far.root.add_child(Clouds.new())
-	_rect(_far.root, "berge", Rect2(L, HORIZON - 246.0, W, 252.0), Color(0.66, 0.72, 0.80))
-	var sea := _rect(self, "wellen", Rect2(L, HORIZON - 1.0, W, 300.0))
-	sea.material = shader(SEA)
-	sea.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	_near = Still.new()
-	_near.span = Vector2(398.0, 1000.0)
-	_near.clear = true
-	add_child(_near)
-	_near.root.add_child(Mist.new())
-	# Brücke: Kamera x -2..80, z -20..3; Klippe: x -52..30, z -24..2 (je 10 Spieleinheiten)
-	_rect(_near.root, "bruecke", Rect2(230, Tide.EDGE_Y - 30, 820, 230))
-	_rect(_near.root, "fels", Rect2(-520, Tide.EDGE_Y - 20, 820, 260))
-	var r := _rect(_near.root, "fels", Rect2(980, Tide.EDGE_Y - 20, 820, 260), Color(0.93, 0.95, 1.0))
-	r.flip_h = true
+	_rect(_far.root, "hintergrund", PLACE).flip_h = true
 
 ## Eine Ebene, die sich nie bewegt: Sie wird in Bildschirmauflösung einmal gezeichnet und danach nur noch als fertiges
 ## Bild gezeigt. Neu gezeichnet wird sie, wenn sich Fenstergröße oder Lage der Welt ändern.
@@ -79,19 +60,14 @@ class Still extends Node2D:
 		draw_set_transform_matrix(_seen.affine_inverse())
 		draw_texture_rect_region(_view.get_texture(), Rect2(0, from, _px.x, to - from), Rect2(0, from, _px.x, to - from))
 
-## Nur das brückenseitige Ende der Klippe, unterhalb der Lauffläche.
-static func cliff_edge(side: int) -> Sprite2D:
+## Klippen und Brückenpfeiler, die vor dem Wasser liegen
+static func front() -> Sprite2D:
 	var s := Sprite2D.new()
-	s.texture = HdArt.tex("fels")
+	s.texture = HdArt.tex("vorn")
 	s.centered = false
-	s.region_enabled = true
-	var k := s.texture.get_width() / 820.0
-	s.region_rect = Rect2(700 * k, 38 * k, 120 * k, 222 * k)
-	s.scale = Vector2(1, 1) / k
-	s.position = Vector2(180.0 if side == 0 else 980.0, Tide.EDGE_Y + 18)
-	s.flip_h = side == 1
-	if side == 1:
-		s.modulate = Color(0.93, 0.95, 1.0)
+	s.flip_h = true
+	s.position = Vector2(PLACE.position.x, FRONT_Y)
+	s.scale = Vector2.ONE * PLACE.size.x / s.texture.get_width()
 	return s
 
 func _rect(to: Node, n: String, at: Rect2, col := Color.WHITE) -> TextureRect:
@@ -111,36 +87,6 @@ static func shader(code: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = s
 	return m
-
-const SEA := "shader_type canvas_item;
-void fragment(){
-	float d = UV.y + 0.012;
-	vec2 p = vec2((UV.x - 0.56) / (d * 1.6 + 0.10), 0.55 / (d + 0.05));
-	float a = texture(TEXTURE, p * vec2(1.1, 0.42) + vec2(TIME * 0.010, TIME * 0.022)).r;
-	float b = texture(TEXTURE, p * vec2(2.3, 0.95) - vec2(TIME * 0.016, -TIME * 0.030)).r;
-	float w = a * 0.6 + b * 0.4;
-	vec3 deep = mix(vec3(0.42, 0.45, 0.46), vec3(0.055, 0.105, 0.125), smoothstep(0.0, 0.42, UV.y));
-	vec3 c = deep * (0.62 + w * 0.85);
-	float sun = exp(-pow((UV.x - 0.56) * (7.0 - UV.y * 3.0), 2.0));
-	c += vec3(1.0, 0.80, 0.50) * smoothstep(0.50, 0.74, w) * sun * (0.85 - UV.y * 0.7);
-	c += vec3(0.75, 0.70, 0.58) * sun * 0.16 * (1.0 - UV.y);
-	COLOR = vec4(c, 1.0);
-}"
-
-## Stehende Wolken
-class Clouds extends Node2D:
-	func _draw() -> void:
-		for i in 7:
-			var w := 420.0 + (i * 137) % 260
-			var x := fposmod(i * 391.0, 2320.0 + w) - 520.0 - w
-			draw_texture_rect(HdArt.tex("wolke"), Rect2(x, 70.0 + (i * 83) % 270, w, w * 0.27), false, Color(0.80, 0.80, 0.82, 0.55))
-
-class Mist extends Node2D:
-	func _draw() -> void:
-		var c := Color(0.74, 0.72, 0.68)
-		draw_polygon(PackedVector2Array([Vector2(-520, 400), Vector2(1800, 400), Vector2(1800, 508), Vector2(-520, 508)]), PackedColorArray([Color(c, 0), Color(c, 0), Color(c, 0.42), Color(c, 0.42)]))
-		draw_polygon(PackedVector2Array([Vector2(-520, 508), Vector2(1800, 508), Vector2(1800, 550), Vector2(-520, 550)]), PackedColorArray([Color(c, 0.42), Color(c, 0.42), Color(c, 0), Color(c, 0)]))
-
 
 ## Wasser vor der Brücke. Steht still auf fester Höhe, schimmert leicht und spiegelt die Szene.
 class Water extends TextureRect:

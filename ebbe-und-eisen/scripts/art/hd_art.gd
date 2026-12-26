@@ -76,8 +76,8 @@ static func _draw_collapse(ci: CanvasItem, f: Fortress) -> void:
 		if i == 1 and foot.y < 40.0:   # Das Geschütz stürzt mit seinem Gerüst
 			var on := foot + (LAUNCH - Vector2(foot.x, part[3])).rotated(s[1])
 			if on.y < -20.0:
-				put(ci, "balliste_fuss", on + Vector2(0, 1), Vector2(120, 48), 0.19, s[1])
-				put(ci, "balliste_0", on, Vector2(216, 114), 0.2, f.aim_angle + s[1] * 2.0)
+				put(ci, "balliste_fuss", on + Vector2(0, 1), Vector2(108, 5), 0.2, s[1])
+				put(ci, "balliste_0", on, Vector2(169, 119), 0.2, f.aim_angle + s[1] * 2.0)
 		var pivot := Vector2(foot.x, minf(foot.y, 0.0))
 		ci.draw_set_transform(pivot, s[1])
 		ci.draw_texture_rect_region(t, Rect2(part[0] - pivot.x, top - pivot.y, part[1] - part[0], low - top),
@@ -117,7 +117,7 @@ static func draw_body(ci: CanvasItem, f: Fortress) -> void:
 		_draw_collapse(ci, f)
 		return
 	var at := Fortress.LAUNCHER
-	put(ci, "balliste_fuss", at + Vector2(0, 1), Vector2(120, 48), 0.19)
+	put(ci, "balliste_fuss", at + Vector2(0, 1), Vector2(108, 5), 0.2)
 	# Kamera der Burgbilder: x -13..13, z -2,5..23,5 bei 32 Bildpunkten je Einheit (tools/blender/burg.py)
 	put(ci, "burg_%s_%d" % [TEAM[f.team], state(f)], Vector2.ZERO, Vector2(13.0 * 32, 23.5 * 32), 10.0 / 32.0)
 
@@ -126,7 +126,7 @@ static func draw_live(ci: CanvasItem, f: Fortress) -> void:
 	var at := Fortress.LAUNCHER
 	var a := f.aim_angle + (sin(f.time * 30.0) * 0.06 if f.jam_time > 0.0 else 0.0)
 	var o := at - Vector2.from_angle(a) * f.recoil * 9.0
-	put(ci, "balliste_%d" % (1 if f.loaded > 0.7 and f.jam_time <= 0.0 else 0), o, Vector2(216, 114), 0.2, a)
+	put(ci, "balliste_%d" % (1 if f.loaded > 0.7 and f.jam_time <= 0.0 else 0), o, Vector2(169, 119), 0.2, a)
 
 static func flag(ci: CanvasItem, pole: Vector2, time: float, col: Color, k: float) -> void:
 	ci.draw_line(pole + Vector2(0, 6), pole + Vector2(0, -40) * k, Color("#2a2119"), 2.6 * k, true)
@@ -210,17 +210,17 @@ const WINDUP := {"schwert": 0.34, "bogen": 1.1, "axt": 0.5, "reiter": 0.45}
 const FOLLOW := {"schwert": 0.30, "bogen": 0.55, "axt": 0.42, "reiter": 0.38}
 ## Rest des Ausholens beim ersten Angriff: Der Bogenschütze trägt den ersten Pfeil schon in der Hand.
 const READY := {"schwert": 0.34, "bogen": 0.53, "axt": 0.5, "reiter": 0.45}
-const LOOKS := 3
+const LOOKS := 1
 ## Größenunterschied je Einheit Tiefe: kaum merklich, damit alle Truppen denselben Maßstab haben
 const DEPTH := 0.0015
 ## Bogenhand im Bild des Loslassens, in Spieleinheiten ab dem Fußpunkt
-const BOW_HAND := Vector2(24, -53)
+const BOW_HAND := Vector2(20, -49)
 ## Höhe der Lebensanzeige, wo das Bild höher ist als die Trefferfläche
-const TOP := {"reiter": 84.0, "katapult": 92.0}
+const TOP := {"reiter": 80.0, "katapult": 76.0}
 ## Schale des Katapults im Bild des Anschlags
-const BOWL := Vector2(2, -86)
+const BOWL := Vector2(23, -81)
 ## Gleicht Schrittlänge der Bilder (35,0) und Weg im Spiel (32,7 je Schrittfolge) ab: Füße rutschen nicht.
-const STRIDE := {"reiter": 0.473}
+const STRIDE := {"schwert": 1.055, "axt": 1.048, "bogen": 1.16, "reiter": 0.473}
 ## Weg je Bilderfolge der Katapulträder (Vierteldrehung)
 const WHEEL := 23.9
 ## Reiter und Katapult sind wegen ihrer Größe mit 90 statt 105 Bildpunkten je Meter gerendert.

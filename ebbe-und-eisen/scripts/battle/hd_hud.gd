@@ -139,7 +139,7 @@ class Bar extends Control:
 ## Alle Knöpfe in allen Zuständen, einmal in Bildschirmauflösung gezeichnet. Die Leiste zeigt nur noch Ausschnitte davon;
 ## so kostet sie einen statt über hundert Zeichenaufrufe je Bild.
 class Sheet extends SubViewport:
-	## Zeilen: silbern, gewählt (golden), zu teuer, gewählt und zu teuer; danach dieselben vier mit goldenem Reif
+	## Zeilen: normal, gewählt (golden), zu teuer, gewählt und zu teuer; danach dieselben vier mit goldenem Reif
 	const ROWS := 9
 	var ids := []
 	var cell := 0
@@ -153,12 +153,12 @@ class Sheet extends SubViewport:
 			for i in sheet.ids.size():
 				for row in 8:
 					var c := (Vector2(i, row) + Vector2(0.5, 0.5)) * sheet.cell
-					# Silbern, das gewählte Geschoss golden
-					var col := Color(1.12, 0.90, 0.32) if row % 2 == 1 else Color(1.06, 1.06, 1.06)
+					# Das gewählte Geschoss leuchtet golden
+					var col := Color(1.55, 1.22, 0.55) if row % 2 == 1 else Color(1.05, 1.05, 1.05)
 					if row % 4 >= 2:
 						col = Color(col.r * 0.45, col.g * 0.45, col.b * 0.45)
 					HdHud.button(self, c, sheet.r, 1.0)
-					HdHud.wedge(self, HdArt.tex("symbol_" + sheet.ids[i]), c, sheet.r * 0.76, 0, 1, col)
+					HdHud.wedge(self, HdArt.tex("symbol_" + sheet.ids[i]), c, sheet.r, 0, 1, col)
 					HdHud.rim(self, c, sheet.r, 1.0 if row >= 4 else 0.0)
 			HdHud.wedge(self, HdArt.tex("ring_bereit"), Vector2(0.5, 8.5) * sheet.cell, sheet.r, 0, 1)
 
@@ -375,7 +375,7 @@ class Bars extends Node2D:
 			return []
 		var at := u.position + u.drawn_shift()
 		match u.id:
-			"reiter": return [Rect2(at.x - 13.0, at.y - 90.0, 26.0, 52.0), Rect2(at.x + (16.0 if u.dir > 0.0 else -42.0), at.y - 66.0, 26.0, 30.0)]
+			"reiter": return [Rect2(at.x - 13.0, at.y - 90.0, 26.0, 52.0), Rect2(at.x + (28.0 if u.dir > 0.0 else -54.0), at.y - 74.0, 26.0, 30.0)]
 			"katapult": return [Rect2(at.x - 26.0, at.y - 66.0, 52.0, 40.0)]
 		return [Rect2(at.x - 10.0, at.y - 66.0, 20.0, 44.0)]
 
