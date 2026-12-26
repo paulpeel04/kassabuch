@@ -8,9 +8,9 @@ Stand: 26. Dezember 2026. ✅ fertig · 🟡 teilweise · ⬜ offen
 
 | Truppe | Stand | Aussehen je Seite | Bilder je Aussehen | Animationen |
 | --- | --- | --- | --- | --- |
-| Katapult | 🟡 Bilder rendern noch | 1 | 68 | Fahren (Räder eigene Ebene), Schuss, Spannen, Laden, Zerstörung |
+| Katapult | ✅ | 1 | 68 | Fahren (Räder eigene Ebene), Schuss, Spannen, Laden, Zerstörung |
 | Bogenschütze | ✅ | 3 | 70 | Stehen, Gehen, Schuss, Treffer, Tod |
-| Reiter | 🟡 Bilder rendern noch | 3 | 62 | Stehen, Galopp, Lanzenstoß, Treffer, Sturz |
+| Reiter | ✅ | 3 | 62 | Stehen, Galopp, Lanzenstoß, Treffer, Sturz |
 | Axtkämpfer | ✅ | 3 | 66 | Stehen, Gehen, Hieb, Treffer, Tod |
 | Schwertkämpfer | ✅ | 3 | 62 | Stehen, Gehen, Hieb, Treffer, Tod |
 | Drachenreiter | 🟡 | – | – | vollständig spielbar, aber nur im alten Zeichenstil; in Rotfels nicht wählbar |
@@ -24,7 +24,7 @@ Noch nicht vorhanden: ⬜ Heißluftballon, ⬜ Luftschiff, ⬜ rollende Armbrust
 | Bolzen, Federfächer, Glutampel, Mühlstein | ✅ | ✅ in Rotfels |
 | Harpune, Fangnetz, Donnerfass | ✅ | ⬜ nur alter Zeichenstil |
 | Sturmglocke, Maurer (Reparatur) | ✅ | ⬜ nur alter Zeichenstil |
-| Fünf Truppenknöpfe: Katapult, Bogen, Reiter, Axt, Schwert | ✅ | 🟡 bis die Bilder von Reiter und Katapult da sind |
+| Fünf Truppenknöpfe: Katapult, Bogen, Reiter, Axt, Schwert | ✅ | ✅ in Rotfels |
 | Acht Knöpfe links | – | 🟡 vier von acht |
 | Feuerspuren an Pfeilen | ⬜ | ⬜ |
 
@@ -32,7 +32,7 @@ Noch nicht vorhanden: ⬜ Heißluftballon, ⬜ Luftschiff, ⬜ rollende Armbrust
 
 | Element | Stand |
 | --- | --- |
-| Burgen Rot und Blau mit je drei Schadenszuständen | ✅ |
+| Burgen Rot und Blau mit je drei Schadenszuständen | 🟡 fertig gezeichnet, Umriss passt nicht zur Trefferfläche (Abschnitt 4) |
 | Einzeln abbrechende Burgteile | ⬜ |
 | Brücke, Felsen, Berge, stehender Himmel, stilles Wasser | ✅ |
 | Hängende Banner | ⬜ |
@@ -49,13 +49,29 @@ Noch nicht vorhanden: ⬜ Heißluftballon, ⬜ Luftschiff, ⬜ rollende Armbrust
 | Werkstatt mit Verbesserungen, Speicherstand, drei Schwierigkeitsgrade | ✅ |
 | Truppenwerte und Preise | ✅ seit Beginn der Grafikarbeit nicht geändert |
 
-In Szenen mit neuer Grafik stehen die Truppen in drei Reihen mit Abstand. Das ist nur Darstellung: Für Reichweite und Angriff zählt die Stelle nach den alten Regeln. Gemessen mit einer und mit fünf Truppen je Art: gleich viele Angriffe, gleich viele Kämpfer wie im alten Zeichenstil.
+### Regelvergleich alt gegen neu
 
-Verbleibende Unterschiede in der neuen Grafik:
+„Alt“ ist die erste spielbare Fassung dieses Projekts (Stand `f14dc7d`), nicht das Spiel Medieval HD; dessen Rechenwerte sind nicht zugänglich. Beide Fassungen spielen dieselben Gefechte, verglichen wird der vollständige Zustand nach jedem Rechenschritt.
 
-- Vor dem ersten Schlag wird ausgeholt (je nach Truppe 0,3 bis 0,9 Sekunden), damit Bild und Schaden zusammenpassen. Danach ist der Takt gleich.
-- Ein begonnener Hieb wird zu Ende geführt (0,3 bis 0,55 Sekunden), bevor die Figur weitergeht.
-- Weil Figuren mit Abstand stehen, trifft eine Explosion weniger von ihnen auf einmal.
+| Vergleich | Gefechte | Abweichungen |
+| --- | --- | --- |
+| Alle fünf Truppen in Gruppen zu 1, 2, 3, 5 und 8, gegen Schwertkämpfer, Bogenschützen und Burg | 75 | 0 |
+| Explosionen und Geschosse, sieben Waffen | 175 | 0 |
+| Ganze Gefechte mit Computergegner, Wind, Ebbe und Flut | 5 | 0 |
+
+Wiederholen: `tools/regelvergleich.sh <godot>` (knapp eine Minute). Regeln stehen in `scripts/battle/unit.gd`, die Darstellung allein in `scripts/battle/unit_view.gd`.
+
+Frühere, inzwischen zurückgenommene Abweichungen der neuen Grafik: weniger gleichzeitig kämpfende Truppen, verzögerter erster Schlag, zu Ende geführter Hieb, weniger Treffer durch Explosionen, anderer Abschusspunkt von Pfeilen und Katapultsteinen, andere Trefferflächen der Burgen.
+
+### Was nur die Darstellung betrifft
+
+- Dicht stehende Truppen werden mit Abstand gezeichnet: Fußtruppen bis 75, Reiter bis 120, Katapulte bis 150 Einheiten hinter der Stelle, an der sie gerechnet werden. Ein Schuss auf eine weit hinten gezeichnete Figur kann deshalb danebengehen, obwohl er im Bild trifft.
+- Reiter und Katapulte stehen in den hinteren Reihen, damit sie Fußkämpfer nicht verdecken.
+- Pfeile und Steine werden ab Bogenhand und Schale gezeichnet, gerechnet ab dem ursprünglichen Punkt.
+
+### Offene Entscheidung: Burgen
+
+Die ursprünglichen Trefferflächen passen nicht zum Umriss der neuen Burgen: Nur 46 % der roten und 54 % der blauen Burg zählen als Treffer, und ein Teil der Fläche liegt in der Luft (`bilder/burg_trefferflaeche.png`). Möglich sind: Burgen neu zeichnen, sodass sie zur Fläche passen (keine Regeländerung), Flächen an das Bild anpassen (Regeländerung) oder so lassen.
 
 ## 5. Menüs, Ton, Plattformen
 
@@ -70,7 +86,7 @@ Verbleibende Unterschiede in der neuen Grafik:
 
 ## 6. Reihenfolge
 
-1. Prüfung der fünf Truppen durch den Auftraggeber. **Vorher beginnt nichts Neues.**
+1. Prüfung der fünf Truppen und Entscheidung zu den Burgen durch den Auftraggeber. **Vorher beginnt nichts Neues.**
 2. Heißluftballon, Luftschiff, rollende Armbrust mit Schütze
 3. Fehlende Waffen und Bedienelemente
 4. Feuerspuren und Banner

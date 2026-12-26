@@ -42,6 +42,7 @@ Eine echte iPhone-App ist noch nicht eingerichtet. Dafür braucht es einen Mac m
 ```
 godot --headless --path . res://tests/tests.tscn
 godot --headless --path . res://tests/tests.tscn -- balance rau
+tools/regelvergleich.sh godot   # Kampfregeln gegen die erste Fassung, jeder Rechenschritt
 godot --path . res://tests/photos.tscn -- <zielordner>
 ```
 
@@ -64,4 +65,4 @@ Im Hauptmenü „Neue Grafik testen“. Die Umgebung `rotfels` in `data/environm
 - Bogenschütze (70 Bilder), Axtkämpfer (66) und Reiter (62, Pferd in `tools/blender/pferd.py`) nutzen denselben Aufbau. Knopfreihenfolge: `UNITS`; Truppen ohne fertige Bilder blendet `HdArt.units()` aus.
 - Katapult: `tools/blender/katapult.py`, 68 Bilder je Seite, Räder als eigene Ebene (`catapult_frame` in `scripts/art/hd_art.gd`). Reiter und Katapult werden mit 90 statt 105 Bildpunkten je Meter gerendert (`ZOOM`).
 - Reihenordnung (nur Szenen mit `"hd": true`): drei Reihen in der Tiefe mit festem Mindestabstand. Reine Darstellung: `lead` in `scripts/battle/unit.gd` hält die Stelle nach den Regeln fest, mit ihr rechnen Reichweite und Angriff.
-- Kontrollbilder einer Truppe: `godot --fixed-fps 60 --path . res://tests/kontrolle.tscn -- <ordner> schwert`; mit `schlacht` statt der Truppe läuft ein echtes Gefecht aller fünf Truppen.
+- Kontrollbilder einer Truppe: `godot --fixed-fps 60 --path . res://tests/kontrolle.tscn -- <ordner> schwert`; mit `schlacht` statt der Truppe laufen echte Gefechte mit Kauf über die Knöpfe (`schlacht 6 7`: Bilder aus Gefecht 6), mit `alle` treten beide Armeen vollständig an.
