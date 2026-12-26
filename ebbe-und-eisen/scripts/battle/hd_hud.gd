@@ -170,3 +170,40 @@ class Gauges extends Control:
 			draw_polyline(PackedVector2Array([tip[0], tip[1], tip[2], tip[0]]), dark, 5.0, true)
 			draw_line(o - Vector2(l, 0), o + Vector2(l, 0), Color("#e6cf9c"), 3.0, true)
 			draw_colored_polygon(tip, Color("#e6cf9c"))
+
+
+## Lebensbalken aller verwundeten Truppen. Überschneiden sich zwei, rückt einer nach oben.
+class Bars extends Node2D:
+	var battle: BattleManager
+	const W := 24.0
+	const H := 3.0
+	const STEP := 6.5
+
+	func _process(_dt: float) -> void:
+		queue_redraw()
+
+	## Liefert [Truppe, Rechteck]; vorn stehende Kämpfer behalten den untersten Platz.
+	func arrange() -> Array:
+		var hurt := battle.units.filter(func(u: Unit) -> bool: return not u.dead and u.hp < u.max_hp)
+		hurt.sort_custom(func(a: Unit, b: Unit) -> bool: return a.lane > b.lane if not is_equal_approx(a.lane, b.lane) else a.position.x * a.dir > b.position.x * b.dir)
+		var out := []
+		for u: Unit in hurt:
+			var r := Rect2(u.position.x - W * 0.5, Tide.ground_y(u.position.x) - float(u.d["size"][1]) * Unit.SIZE - 17.0 if not u.is_flying() else u.position.y - 60.0, W, H)
+			var free := false
+			while not free:
+				free = true
+				for o: Array in out:
+					if (o[1] as Rect2).grow_individual(2, 2, 2, 1).intersects(r):
+						r.position.y = (o[1] as Rect2).position.y - STEP
+						free = false
+			out.append([u, r])
+		return out
+
+	func _draw() -> void:
+		for e: Array in arrange():
+			var u: Unit = e[0]
+			var r: Rect2 = e[1]
+			var part := r.size.x * clampf(u.hp / u.max_hp, 0.0, 1.0)
+			draw_rect(r.grow(1.0), Color(0.05, 0.04, 0.03, 0.85))
+			# Auf dem Bildschirm immer von links nach rechts gefüllt
+			draw_rect(Rect2(r.end.x - part if battle.mirrored else r.position.x, r.position.y, part, r.size.y), Color("#7ea6f2") if u.team == 0 else Color("#e2573f"))

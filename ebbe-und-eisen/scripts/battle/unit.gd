@@ -30,6 +30,10 @@ var moving := false
 var fly_y := 0.0
 var flash := 0.0
 var hurt_t := 0.0
+## Aussehen innerhalb der eigenen Seite (Helm, Gesicht, Schild)
+var look := 0
+## Steht in Reichweite eines Ziels und kämpft (nur gerenderte Grafik)
+var engaged := false
 var carrying := false
 
 
@@ -45,6 +49,12 @@ func setup(b: Node, unit_id: String, t: int, hp_mul: float, dmg_mul: float) -> v
 	dir = 1.0 if team == 0 else -1.0
 	scale = Vector2(dir * SIZE, SIZE)
 	lane = battle.rng.randf_range(-4.0, 9.0)
+	if _formed():
+		# Drei Reihen in der Tiefe, reihum besetzt
+		var n: int = battle.count_spawn(team, id)
+		lane = [1.0, -9.0, 10.0][n % 3]
+		look = (n + n / 3) % 3
+		material = HdArt.sharp()
 	walk_t = battle.rng.randf() * TAU
 	attack_t = float(d["interval"]) * 0.4
 	fly_y = 262.0 + battle.rng.randf_range(-34.0, 34.0)
@@ -64,7 +74,7 @@ func _place() -> void:
 		position.y = move_toward(position.y if position.y > 0.0 else 470.0, target, 4.0 if rooted > 0.0 else 1.3)
 	else:
 		position.y = Tide.ground_y(position.x) + lane
-	z_index = int(lane)
+	z_index = -8 if dead and battle.hd else int(lane)
 
 
 func hitbox() -> Rect2:
@@ -111,6 +121,7 @@ func step(dt: float) -> void:
 	moving = false
 	if rooted > 0.0:
 		rooted -= dt
+		engaged = false
 	elif d.get("flying", false):
 		_step_flying(dt)
 	else:
@@ -119,21 +130,58 @@ func step(dt: float) -> void:
 	queue_redraw()
 
 
+## Kämpft diese Figur in der Reihenordnung der gerenderten Grafik?
+func _formed() -> bool:
+	return battle is BattleManager and battle.hd and HdArt.ANIM.has(id)
+
+
+## Abstand, den ein nachrückender Kamerad halten muss: in derselben Reihe zwei Körperbreiten, sonst eine.
+func _spacing(o: Unit) -> float:
+	return float(d["size"][0]) * SIZE * (1.95 if is_equal_approx(o.lane, lane) else 1.1)
+
+
+func _blocked() -> bool:
+	for o: Unit in battle.units:
+		if o == self or o.team != team or o.dead or o.id != id or o.carrying:
+			continue
+		var ahead := (o.position.x - position.x) * dir
+		if ahead > 0.0 and ahead < _spacing(o):
+			return true
+	return false
+
+
+## Erster Schlag erst nach dem Ausholen: Der Schaden fällt auf das Aufprallbild.
+func _engage() -> void:
+	if _formed() and not engaged:
+		engaged = true
+		# Leicht versetzt, damit zwei Gegner nicht im Gleichtakt schlagen
+		attack_t = maxf(attack_t, float(HdArt.WINDUP[id]) + battle.rng.randf_range(0.0, 0.4))
+
+
 func _step_ground(dt: float) -> void:
 	if carrying:
 		_carry_home(dt)
 		return
+	if _formed() and engaged and float(d["interval"]) - attack_t < float(HdArt.FOLLOW[id]):
+		return  # Schwung zu Ende führen, auch wenn der Gegner schon gefallen ist
 	var target: Unit = battle.nearest_enemy(self, AIR_RANGE)
 	var reach := float(d["range"])
+	if _formed():
+		# Wer schräg hinter dem Vordermann steht, kämpft mit; alle weiteren warten.
+		reach += float(d["size"][0]) * SIZE * 1.15
+		if not _blocked():
+			reach = float(d["range"])
 	if target != null:
 		var gap := absf(target.position.x - position.x) - (float(target.d["size"][0]) * SIZE * 0.3)
 		if gap <= (AIR_RANGE if target.is_flying() else reach):
+			_engage()
 			_attack_unit(target)
 			return
 	var fort: Fortress = battle.enemy_fort(team)
 	if fort != null and (fort.front_x() - position.x) * dir <= reach:
 		if d.get("thief", false) and battle.try_steal(self):
 			return
+		_engage()
 		if attack_t <= 0.0:
 			_strike()
 			if d.get("ranged", false):
@@ -143,6 +191,9 @@ func _step_ground(dt: float) -> void:
 				fort.hit(castle_damage, at)
 				battle.effects.debris(at, fort.stone_color(), 5, 90.0)
 				battle.sound("mauer", 0.6)
+		return
+	engaged = false
+	if _formed() and _blocked():
 		return
 	moving = true
 	position.x += dir * _ground_speed() * dt
@@ -207,8 +258,8 @@ func _draw() -> void:
 		HdArt.draw_unit(self, self)
 	else:
 		UnitArt.draw(self, id, team, {"walk": walk_t, "moving": moving, "swing": swing, "dead": minf(dead_t * 3.2, 1.0) if dead else 0.0, "flash": flash, "rooted": rooted > 0.0, "carrying": carrying})
-	if not dead and hp < max_hp:
+	if not dead and hp < max_hp and not battle.hd:
 		var w := 30.0
 		var y := -float(d["size"][1]) - 12.0
 		draw_rect(Rect2(-w * 0.5 - 1, y - 1, w + 2, 6), Color("#1d140e"))
-		draw_rect(Rect2(-w * 0.5, y, w * hp / max_hp, 4), Color("#6f94dd") if battle.hd and team == 0 else Color("#d9543f") if battle.hd else Color("#f0a63a") if team == 0 else Color("#e9e0cf"))
+		draw_rect(Rect2(-w * 0.5, y, w * hp / max_hp, 4), Color("#f0a63a") if team == 0 else Color("#e9e0cf"))

@@ -178,7 +178,7 @@ func logic() -> void:
 	run(b, 40)
 	ok(b.forts[0].hp < b.forts[0].max_hp or b.forts[1].hp < b.forts[1].max_hp, "Gefecht in der neuen Szene läuft")
 	for u: Unit in b.units:
-		ok(HdArt.frame_of(u) >= 0 and HdArt.frame_of(u) < 44, "Bildnummer " + u.id)
+		ok(HdArt.frame_of(u) >= 0 and HdArt.frame_of(u) < 62, "Bildnummer " + u.id)
 	b.free()
 	# Schwertkämpfer: alle fünf Bilderfolgen kommen im echten Gefecht vor
 	b = battle({"mode": "frei", "env": "rotfels", "difficulty": "ruhig"})
@@ -191,10 +191,58 @@ func logic() -> void:
 	for k in 420:
 		if k == 200:
 			a.root(1.0)
+			a.hit(1.0)
 		b.step(1.0 / 60.0)
 		for u: Unit in [a, e]:
 			if is_instance_valid(u):
 				seen[HdArt.frame_of(u)] = true
+	b.free()
+	# Gedränge sechs gegen sechs: Abstände, Lebensbalken, Aufprallbild, Aussehen
+	b = battle({"mode": "frei", "env": "rotfels", "difficulty": "ruhig"})
+	for k in 6:
+		for t in 2:
+			var m := b.spawn_unit("schwert", t)
+			m.position.x = 560.0 - 46.0 * k if t == 0 else 720.0 + 46.0 * k
+			m.hp *= 0.8
+	var near := 999.0
+	var beside := 999.0
+	var facing := 999.0
+	var bars := HdHud.Bars.new()
+	bars.battle = b
+	var clash := 0
+	var most := 0
+	var wrong := 0
+	var hits := 0
+	for k in 900:
+		var before := {}
+		for u: Unit in b.units:
+			before[u] = u.attack_t
+		b.step(1.0 / 60.0)
+		for u: Unit in b.units:
+			if u.dead:
+				continue
+			if before.has(u) and u.attack_t > before[u] and is_equal_approx(u.attack_t, float(u.d["interval"])):
+				hits += 1
+				if HdArt.frame_of(u) != 34:
+					wrong += 1
+			for o: Unit in b.units:
+				if o != u and o.team == u.team and not o.dead and is_equal_approx(o.lane, u.lane):
+					near = minf(near, absf(o.position.x - u.position.x))
+				elif o != u and o.team == u.team and not o.dead:
+					beside = minf(beside, absf(o.position.x - u.position.x))
+				elif o.team != u.team and not o.dead:
+					facing = minf(facing, absf(o.position.x - u.position.x))
+		var r := bars.arrange()
+		most = maxi(most, r.size())
+		for i in r.size():
+			for j in i:
+				clash += int((r[i][1] as Rect2).intersects(r[j][1]))
+	ok(near > 30.0, "Abstand in einer Reihe: %.1f" % near)
+	ok(beside > 20.0 and facing > 30.0, "Abstand zur Nachbarreihe %.1f, zum Gegner %.1f" % [beside, facing])
+	ok(clash == 0 and most >= 4, "Lebensbalken frei, höchstens %d zugleich" % most)
+	ok(hits >= 15 and wrong == 0, "Schaden auf dem Aufprallbild: %d Hiebe, %d daneben" % [hits, wrong])
+	print("Messung: Abstand Reihe %.1f, Nachbarreihe %.1f, Gegner %.1f, Balken zugleich %d, Hiebe %d, daneben %d" % [near, beside, facing, most, hits, wrong])
+	bars.free()
 	for part: String in ["steh", "lauf", "hieb", "treffer", "tod"]:
 		var r: Array = HdArt.ANIM["schwert"][part]
 		var n := range(r[0], r[0] + r[1]).filter(func(f: int) -> bool: return seen.has(f)).size()

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cc2n1rch3g6sr"
-path="res://.godot/imported/schwert_0.png-25c95330bf9b9f2ef93c4a4052b5f4f5.ctex"
+uid="uid://78nm4uqjcyd"
+path="res://.godot/imported/schwert_0_2.png-ab484e794121fb730c53c254c015863a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/hd/schwert_0.png"
-dest_files=["res://.godot/imported/schwert_0.png-25c95330bf9b9f2ef93c4a4052b5f4f5.ctex"]
+source_file="res://assets/hd/schwert_0_2.png"
+dest_files=["res://.godot/imported/schwert_0_2.png-ab484e794121fb730c53c254c015863a.ctex"]
 
 [params]
 

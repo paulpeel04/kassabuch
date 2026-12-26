@@ -91,6 +91,11 @@ func _ready() -> void:
 			var edge := HdBackdrop.cliff_edge(side)
 			edge.z_index = 15
 			world.add_child(edge)
+	if hd:
+		var bars := HdHud.Bars.new()
+		bars.battle = self
+		bars.z_index = 18
+		world.add_child(bars)
 	_front = BattleFront.new()
 	_front.battle = self
 	_front.z_index = 15
@@ -224,6 +229,15 @@ func _finish() -> void:
 
 func enemy_fort(team: int) -> Fortress:
 	return forts[1 - team] if forts.size() > 1 - team else null
+
+
+var _spawned := {}
+
+## Laufende Nummer je Seite und Truppe
+func count_spawn(team: int, id: String) -> int:
+	var k := "%d%s" % [team, id]
+	_spawned[k] = int(_spawned.get(k, -1)) + 1
+	return _spawned[k]
 
 
 func nearest_enemy(u: Unit, reach: float, below := false) -> Unit:

@@ -125,19 +125,26 @@ static func flames(ci: CanvasItem, at: Vector2, s: float, t: float) -> void:
 
 # --- Einheiten -------------------------------------------------------------
 
-## Bilderfolgen je Figur: [erstes Bild, Anzahl], dazu Spalten im Bilderbogen
+## Bilderfolgen je Figur: [erstes Bild, Anzahl]. Der Aufprall liegt immer in der Mitte von "hieb".
 const ANIM := {
-	"schwert": {"cols": 8, "steh": [0, 8], "lauf": [8, 12], "hieb": [20, 10], "treffer": [30, 4], "tod": [34, 10]},
-	"bogen": {"cols": 6, "steh": [0, 1], "lauf": [1, 8], "hieb": [9, 6], "treffer": [16, 1], "tod": [17, 6]},
+	"schwert": {"steh": [0, 10], "lauf": [10, 16], "hieb": [26, 16], "treffer": [42, 6], "tod": [48, 14]},
 }
+## Sekunden vom Ausholen bis zum Aufprall und vom Aufprall bis zurück in die Deckung
+const WINDUP := {"schwert": 0.34}
+const FOLLOW := {"schwert": 0.30}
+const LOOKS := 3
+## Gleicht Schrittlänge der Bilder (35,0) und Weg im Spiel (32,7 je Schrittfolge) ab: Füße rutschen nicht.
+const STRIDE := 0.934
+static var _frames := {}
+static var _sharp: ShaderMaterial
 
 static func _pick(id: String, part: String, share: float) -> int:
 	var a: Array = ANIM[id][part]
 	return a[0] + clampi(int(share * a[1]), 0, a[1] - 1)
 
 static func frame_of(u: Unit) -> int:
-	if u.id == "schwert":
-		return _sword_frame(u)
+	if ANIM.has(u.id):
+		return _fighter_frame(u)
 	if u.dead:
 		return 17 + mini(5, int(u.dead_t * 9.0))
 	if u.flash > 0.55:
@@ -147,27 +154,54 @@ static func frame_of(u: Unit) -> int:
 	var since := float(u.d["interval"]) - u.attack_t
 	return 13 if since < 0.16 else (14 if since < 0.4 else (10 + clampi(int((0.8 - u.attack_t) / 0.27), 0, 2) if u.attack_t < 0.8 else 9))
 
-## Der Treffer fällt auf Bild 5 der Hiebfolge: davor Ausholen, danach Durchziehen und zurück in Deckung.
-static func _sword_frame(u: Unit) -> int:
+static func _fighter_frame(u: Unit) -> int:
 	if u.dead:
 		return _pick(u.id, "tod", u.dead_t / 0.85)
-	var since := float(u.d["interval"]) - u.attack_t
-	var fighting := not u.moving and u.attack_t > 0.0
-	if fighting and since < 0.32:
-		return _pick(u.id, "hieb", 0.5 + since / 0.64)
+	if u.engaged:
+		var since := float(u.d["interval"]) - u.attack_t
+		if since < FOLLOW[u.id]:
+			return _pick(u.id, "hieb", 0.5 + 0.5 * since / FOLLOW[u.id])
+		if u.attack_t < WINDUP[u.id]:
+			return _pick(u.id, "hieb", 0.499 - 0.5 * u.attack_t / WINDUP[u.id])
 	if u.hurt_t > 0.0:
 		return _pick(u.id, "treffer", 1.0 - u.hurt_t / Unit.HURT_TIME)
 	if u.moving:
-		return _pick(u.id, "lauf", fposmod(u.walk_t / TAU, 1.0))
-	if fighting and u.attack_t < 0.34:
-		return _pick(u.id, "hieb", 0.5 - u.attack_t / 0.68)
+		return _pick(u.id, "lauf", fposmod(u.walk_t / TAU * STRIDE, 1.0))
 	return _pick(u.id, "steh", fposmod(u.walk_t * 0.5, 1.0))
+
+## Hält kleine Figuren scharf: feinere Bildstufe als üblich und etwas mehr Licht in den Tiefen.
+static func sharp() -> ShaderMaterial:
+	if _sharp == null:
+		_sharp = HdBackdrop.shader("shader_type canvas_item;
+varying vec4 tint;
+void vertex(){ tint = COLOR; }
+void fragment(){
+	vec4 c = texture(TEXTURE, UV, -0.9);
+	c.rgb = pow(c.rgb, vec3(0.86)) * 1.06;
+	COLOR = c * tint;
+}")
+	return _sharp
+
+## Ein Bild aus dem dicht gepackten Bogen: [x, y, Breite, Höhe, Abstand zum Fußpunkt x, y]
+static func draw_fighter(ci: CanvasItem, id: String, team: int, look: int, i: int, k: float, jolt := 0.0) -> void:
+	if _frames.is_empty():
+		_frames = JSON.parse_string(FileAccess.get_file_as_string("res://data/figuren.json"))
+	var n := "%s_%d_%d" % [id, team, look]
+	var f: Array = _frames[n][i]
+	ci.draw_set_transform(Vector2(-2.6 * jolt, 0), -0.055 * jolt, Vector2(k, k))
+	ci.draw_texture_rect_region(tex(n), Rect2(f[4], f[5], f[2], f[3]), Rect2(f[0], f[1], f[2], f[3]))
+	ci.draw_set_transform(Vector2.ZERO)
 
 static func draw_unit(ci: CanvasItem, u: Unit) -> void:
 	var k := 1.0 / Unit.SIZE
 	shadow(ci, 46.0 if u.id == "katapult" else 17.0)
 	if u.id == "katapult":
 		draw_catapult(ci, u.team, u.walk_t, float(u.d["interval"]) - u.attack_t, k, u.dead_t if u.dead else 0.0)
+	elif ANIM.has(u.id):
+		# Treffer mitten im Angriff: kurzer Rückstoß statt eines Bildsprungs
+		var jolt := sin(PI * u.hurt_t / Unit.HURT_TIME) if u.engaged and not u.dead else 0.0
+		# Hintere Reihe etwas kleiner, vordere etwas größer
+		draw_fighter(ci, u.id, u.team, u.look, frame_of(u), 0.345 * k * (1.0 + u.lane * 0.005), jolt)
 	else:
 		draw_frame(ci, u.id, u.team, frame_of(u), Vector2.ZERO, 0.335 * k)
 	if u.carrying:
@@ -181,7 +215,7 @@ static func shadow(ci: CanvasItem, r: float) -> void:
 static func draw_frame(ci: CanvasItem, id: String, team: int, i: int, at: Vector2, k: float) -> void:
 	# Kamera: x -1,95..1,45 m, z -0,18..2,42 m bei 105 Bildpunkten je Meter
 	var o := Vector2(1.95, 2.42) * 105.0
-	var cols: int = ANIM[id]["cols"]
+	var cols := 6
 	ci.draw_set_transform(at, 0.0, Vector2(k, k))
 	ci.draw_texture_rect_region(tex("%s_%d" % [id, team]), Rect2(-o, FRAME), Rect2(Vector2(i % cols, i / cols) * FRAME, FRAME))
 	ci.draw_set_transform(Vector2.ZERO)
