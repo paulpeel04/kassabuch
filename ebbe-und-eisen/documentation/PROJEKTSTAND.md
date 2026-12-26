@@ -31,16 +31,16 @@ Qualitätskontrolle der fünf Truppen (Darstellung, keine Regeländerung):
 
 Aufbau nach der Bildvorlage des Auftraggebers: 13 gleich große Knöpfe in gleichem Abstand über die ganze Breite, zwischen Fähigkeiten und Truppen zwei Plätze frei. Ringe und Sinnbilder sind eigene Zeichnungen (`tools/knoepfe.py`). Das gewählte Geschoss ist golden, beim Nachladen wächst der goldene Ring im Uhrzeigersinn. Die kleine Zahl an den Truppen ist der Preis; Name und Preis einer Fähigkeit erscheinen beim Antippen.
 
-| Platz | Fähigkeit | Regelname | Werte |
+| Platz | Name im Spiel | Name in den Regeln | Werte |
 | --- | --- | --- | --- |
 | 1 | Bolzen | Bolzen | unverändert |
 | 2 | Speer | Harpune | unverändert |
 | 3 | Brandpfeil | **neu** | eigene Festlegung: Schaden 14, Burg 6, Feuer 9 je Sekunde, 3 Sekunden, Nachladen 2,4, Preis 14 |
-| 4 | Pfeilfächer | Federfächer | unverändert (fünf Pfeile) |
-| 5 | Feuertöpfe | Glutampel | unverändert, im Flug drei Töpfe mit einem gemeinsamen Aufprall |
+| 4 | Federfächer | Federfächer | unverändert (fünf Pfeile) |
+| 5 | Glutampel | Glutampel | unverändert, im Flug drei Töpfe mit einem gemeinsamen Aufprall |
 | 6 | Felsbrocken | Mühlstein | unverändert, rollt weiter |
 | 7 | Bombe | Donnerfass | unverändert |
-| 8 | Reparatur | Maurer | unverändert, 18 % |
+| 8 | Maurer (Reparatur) | Maurer | unverändert, 18 % |
 | 10–14 | Katapult, Bogen, Reiter, Axt, Schwert | | unverändert |
 
 Der Computergegner benutzt weiter nur Bolzen, Federfächer und Glutampel. Fangnetz und Sturmglocke gibt es unverändert in den anderen Spielarten; in Rotfels steht das Wasser still, die Glocke hätte dort keine Wirkung.
