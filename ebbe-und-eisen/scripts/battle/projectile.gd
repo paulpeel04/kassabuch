@@ -103,7 +103,7 @@ func _hit_unit(u: Unit) -> bool:
 			_impact(null)
 			return true
 	u.hit(damage, true)
-	battle.effects.debris(position, UnitArt.coat(u.team), 4, 80.0)
+	battle.effects.debris(position, (Color("#5b5045") if battle.hd else UnitArt.coat(u.team)), 4, 80.0)
 	battle.sound("treffer", 0.7)
 	done = true
 	return true
@@ -169,4 +169,6 @@ func _step_rolling(dt: float) -> void:
 
 
 func _draw() -> void:
+	if battle.hd and HdArt.draw_projectile(self, id, spin if rolling else spin - rotation, age):
+		return
 	WeaponArt.draw_projectile(self, id, spin if rolling else spin - rotation)

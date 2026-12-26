@@ -5,6 +5,7 @@ extends Node2D
 var parts := []
 var texts := []
 var flip := 1.0
+var hd := false
 
 func _add(p: Vector2, v: Vector2, life: float, size: float, col: Color, kind: String) -> void:
 	if parts.size() < 420:
@@ -32,6 +33,12 @@ func blast(at: Vector2, r: float) -> void:
 	smoke(at, 9)
 	debris(at, Color("#8a5a35"), 14, 230.0)
 
+## Einsturz: Staubwolke und fallende Steine
+func collapse(at: Vector2) -> void:
+	for i in 34:
+		_add(at + Vector2(randf_range(-90, 90), randf_range(-50, 80)), Vector2(randf_range(-46, 46), randf_range(-46, 6)), randf_range(1.2, 2.8), randf_range(20, 46), Color(0.50, 0.46, 0.41), "smoke")
+	debris(at, Color("#8d8678"), 40, 260.0)
+
 func text(at: Vector2, s: String, col: Color, size := 18) -> void:
 	texts.append({"p": at, "s": s, "c": col, "z": size, "t": 1.3})
 
@@ -50,7 +57,9 @@ func step(dt: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	for p: Dictionary in parts:
+	if hd:
+		_draw_hd()
+	for p: Dictionary in ([] if hd else parts):
 		var k: float = p["t"] / p["l"]
 		var c: Color = p["c"]
 		var s: float = p["s"]
@@ -70,3 +79,20 @@ func _draw() -> void:
 		draw_string_outline(UiKit.bold(), Vector2(-110, 0), t["s"], HORIZONTAL_ALIGNMENT_CENTER, 220, t["z"], 5, Color(0.05, 0.12, 0.15, a * 0.8))
 		draw_string(UiKit.bold(), Vector2(-110, 0), t["s"], HORIZONTAL_ALIGNMENT_CENTER, 220, t["z"], Color(t["c"], a))
 	draw_set_transform(Vector2.ZERO)
+
+## Weiche Wolken, Glut und eckige Steinbrocken für die gerenderte Grafik.
+func _draw_hd() -> void:
+	for p: Dictionary in parts:
+		var k: float = p["t"] / p["l"]
+		var c: Color = p["c"]
+		var s: float = p["s"]
+		match p["k"]:
+			"scrap":
+				s *= 0.62
+				var q := Color(c.darkened(0.25), minf(1.0, k * 2.0))
+				draw_colored_polygon(Paper.turn([Vector2(-s, -s * 0.5), Vector2(-s * 0.2, -s * 0.8), Vector2(s * 0.9, -s * 0.3), Vector2(s * 0.6, s * 0.7), Vector2(-s * 0.6, s * 0.6)], p["p"], p["a"]), q)
+				draw_colored_polygon(Paper.turn([Vector2(-s, -s * 0.5), Vector2(-s * 0.2, -s * 0.8), Vector2(s * 0.9, -s * 0.3), Vector2(0, 0)], p["p"], p["a"]), Color(c.lightened(0.15), q.a))
+			"drop": HdArt.puff(self, p["p"], s * 2.2, 0, Color(0.85, 0.9, 0.9, k * 0.8))
+			"smoke": HdArt.puff(self, p["p"], s * (2.9 - k * 1.5), p["a"] * 0.08, Color(c.darkened(0.25), k * 0.55))
+			"flame": HdArt.puff(self, p["p"], s * k * 2.2 + 2.0, p["a"] * 0.3, Color(1.0, 0.25 + k * 0.55, 0.05 + k * 0.25, k * 0.85))
+			"ring": HdArt.puff(self, p["p"], s * (1.5 - k * 0.5), 0, Color(1.0, 0.78, 0.42, k * 0.9))

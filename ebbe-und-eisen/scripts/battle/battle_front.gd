@@ -11,6 +11,10 @@ func _draw() -> void:
 	var foam := Backdrop.moody(Color(String(env["foam"]))).lightened(0.2)
 	for f: Dictionary in b.fires:
 		Paper.glow(self, Vector2(f["x"], Tide.ground_y(f["x"])), f["r"] * 1.4, Color(1.0, 0.55, 0.2, 0.7))
+	if b.hd:
+		if b.aiming and b.pull.length() > 22.0:
+			_aim()
+		return
 	var pts := PackedVector2Array()
 	var y := b.tide.water_y
 	var x := 262.0
@@ -39,7 +43,7 @@ func _aim() -> void:
 	var b := battle
 	var share := clampf(b.pull.length() / Ballistics.MAX_PULL, 0, 1)
 	var at: Vector2 = b.forts[0].launcher_pos()
-	draw_arc(at, 40, -PI * 0.5, -PI * 0.5 + TAU * share, 40, Color("#ffd15c") if share < 0.98 else Color("#ff7a59"), 5.0, true)
+	draw_arc(at, 40, -PI * 0.5, -PI * 0.5 + TAU * share, 40, (Color("#d9b46a", 0.85) if b.hd else Color("#ffd15c")) if share < 0.98 else Color("#ff7a59"), 3.0 if b.hd else 5.0, true)
 	if SaveManager.data["settings"].get("aim", "ziehen") == "freihand":
 		return
 	var v := Ballistics.pull_to_velocity(b.pull)

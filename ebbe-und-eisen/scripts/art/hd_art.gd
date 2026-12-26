@@ -1,0 +1,193 @@
+class_name HdArt
+extends RefCounted
+## Gerenderte Grafiken (assets/hd). Jedes Element ist eine eigene Datei und einzeln austauschbar.
+## Erzeugt werden sie mit den Skripten in tools/blender.
+
+const DIR := "res://assets/hd/"
+const TEAM := ["blau", "rot"]
+const COAT := [Color("#2f4f8f"), Color("#8f2a20")]
+## Trefferflächen passend zu den gerenderten Burgen (x zeigt zum Gegner).
+const ZONES := [
+	[Rect2(-164, -200, 108, 200), Rect2(-156, -300, 44, 100), Rect2(-54, -150, 112, 150), Rect2(54, -170, 66, 170)],
+	[Rect2(-192, -270, 50, 270), Rect2(-140, -230, 116, 230), Rect2(-150, -80, 206, 80), Rect2(54, -170, 66, 170)],
+]
+const UNITS := ["schwert", "bogen", "katapult"]
+const FRAME := Vector2(357, 273)
+const COLS := 6
+static var _cache := {}
+static var _add: CanvasItemMaterial
+
+static func tex(n: String) -> Texture2D:
+	if not _cache.has(n):
+		_cache[n] = load(DIR + n + ".png")
+	return _cache[n]
+
+static func additive() -> CanvasItemMaterial:
+	if _add == null:
+		_add = CanvasItemMaterial.new()
+		_add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	return _add
+
+## Bild so zeichnen, dass Punkt `origin` (Bildpunkte) auf `at` liegt.
+static func put(ci: CanvasItem, n: String, at: Vector2, origin: Vector2, k: float, rot := 0.0, col := Color.WHITE) -> void:
+	var t := tex(n)
+	ci.draw_set_transform(at, rot, Vector2(k, k))
+	ci.draw_texture(t, -origin, col)
+	ci.draw_set_transform(Vector2.ZERO)
+
+static func puff(ci: CanvasItem, at: Vector2, r: float, rot: float, col: Color) -> void:
+	ci.draw_set_transform(at, rot)
+	ci.draw_texture_rect(tex("rauch"), Rect2(-r, -r, r * 2, r * 2), false, col)
+	ci.draw_set_transform(Vector2.ZERO)
+
+# --- Burg ------------------------------------------------------------------
+
+static func state(f: Fortress) -> int:
+	var s := f.hp / f.max_hp
+	return 2 if f.fallen or s <= 0.34 else (1 if s <= 0.68 else 0)
+
+static func draw_body(ci: CanvasItem, f: Fortress) -> void:
+	var at := Fortress.LAUNCHER
+	put(ci, "balliste_fuss", at + Vector2(0, 1), Vector2(120, 48), 0.19)
+	# Kamera der Burgbilder: x -24..16, z -4..34 bei 25 Bildpunkten je Einheit
+	put(ci, "burg_%s_%d" % [TEAM[f.team], state(f)], Vector2.ZERO, Vector2(24 * 25, 34 * 25), 0.4)
+
+static func draw_live(ci: CanvasItem, f: Fortress) -> void:
+	var st := state(f)
+	var poles: Array = [[Vector2(-134, -304), Vector2(-134, -304), Vector2(66, -150)], [Vector2(-166, -278), Vector2(-82, -244), Vector2(108, -160)]][f.team]
+	flag(ci, poles[st], f.time, COAT[f.team], 1.0)
+	var at := Fortress.LAUNCHER
+	var a := f.aim_angle + (sin(f.time * 30.0) * 0.06 if f.jam_time > 0.0 else 0.0)
+	var o := at - Vector2.from_angle(a) * f.recoil * 9.0
+	put(ci, "balliste_%d" % (1 if f.loaded > 0.7 and f.jam_time <= 0.0 else 0), o, Vector2(216, 114), 0.2, a)
+
+static func flag(ci: CanvasItem, pole: Vector2, time: float, col: Color, k: float) -> void:
+	ci.draw_line(pole + Vector2(0, 6), pole + Vector2(0, -40) * k, Color("#2a2119"), 2.6 * k, true)
+	ci.draw_circle(pole + Vector2(0, -41) * k, 2.4 * k, Color("#9c7a35"))
+	var n := 12
+	var top := PackedVector2Array()
+	var low := PackedVector2Array()
+	for i in n:
+		var q := [float(i) / n, float(i + 1) / n]
+		var p := []
+		var sh := []
+		for j in 2:
+			var w: float = q[j]
+			var y := sin(time * 4.2 - w * 6.5) * w * 5.0 + w * w * 5.0
+			var h := lerpf(20.0, 11.0, w)
+			p.append(pole + Vector2(-w * 46.0, -39 + y) * k)
+			p.append(pole + Vector2(-w * 46.0, -39 + y + h) * k)
+			sh.append(0.72 + 0.34 * cos(time * 4.2 - w * 6.5))
+		top.append(p[0])
+		low.append(p[1])
+		if i == n - 1:
+			top.append_array([p[2], p[3]])
+		var c0 := Color(col.r * sh[0], col.g * sh[0], col.b * sh[0])
+		var c1 := Color(col.r * sh[1], col.g * sh[1], col.b * sh[1])
+		ci.draw_polygon(PackedVector2Array([p[0], p[2], p[3], p[1]]), PackedColorArray([c0, c1, c1.darkened(0.3), c0.darkened(0.3)]))
+	low.append(top[-1])
+	ci.draw_polyline(top, col.darkened(0.12), 1.3 * k, true)
+	ci.draw_polyline(low, col.darkened(0.35), 1.3 * k, true)
+
+## Brände und Rauch an der beschädigten Burg: (Ort, Größe, ab Zustand)
+const FIRES := [
+	[[Vector2(-78, -186), 0.9, 1], [Vector2(16, -132), 0.8, 1], [Vector2(-104, -128), 1.3, 2], [Vector2(20, -112), 1.4, 2], [Vector2(40, -18), 0.9, 2]],
+	[[Vector2(-178, -232), 0.9, 1], [Vector2(-48, -176), 0.9, 1], [Vector2(-168, -86), 1.1, 2], [Vector2(-92, -138), 1.5, 2], [Vector2(18, -20), 0.9, 2]],
+]
+
+static func draw_smoke(ci: CanvasItem, f: Fortress, wind: float) -> void:
+	var st := state(f)
+	for i in FIRES[f.team].size():
+		var e: Array = FIRES[f.team][i]
+		if st < e[2] or (st == 2 and e[2] == 1):
+			continue
+		var n := 13
+		for j in n:
+			var q := fposmod(f.time * 0.16 + float(j) / n + i * 0.37, 1.0)
+			var r: float = (9.0 + 46.0 * q) * e[1]
+			var p: Vector2 = e[0] + Vector2((wind * f.scale.x * 0.9 + 12.0) * q * q + sin(j * 2.4 + f.time * 0.5) * 9.0 * q, -150.0 * q * e[1])
+			var g := lerpf(0.07, 0.26, q)
+			puff(ci, p, r, j * 1.7 + f.time * 0.12, Color(g, g * 0.97, g * 0.94, 0.62 * sin(PI * minf(1.0, q * 1.15 + 0.05)) * (1.0 - q * 0.35)))
+
+static func draw_fire(ci: CanvasItem, f: Fortress) -> void:
+	var st := state(f)
+	for i in FIRES[f.team].size():
+		var e: Array = FIRES[f.team][i]
+		if st >= e[2] and not (st == 2 and e[2] == 1):
+			flames(ci, e[0], 15.0 * e[1], f.time + i * 3.1)
+
+static func flames(ci: CanvasItem, at: Vector2, s: float, t: float) -> void:
+	puff(ci, at, s * 2.6, 0.0, Color(0.55, 0.17, 0.03, 0.30 + 0.05 * sin(t * 13.0)))
+	for j in 14:
+		var q := fposmod(t * 1.25 + j * 0.0714 + sin(j * 7.0) * 0.1, 1.0)
+		var x := sin(j * 4.7) * s * 0.75 * (1.0 - q * 0.75) + sin(t * 7.0 + j) * s * 0.1
+		var c := Color(1.0, 0.62, 0.20).lerp(Color(0.75, 0.10, 0.01), q)
+		puff(ci, at + Vector2(x, s * 0.35 - q * s * 2.3), s * (0.80 - 0.58 * q), j + t * 2.0, Color(c, 0.75 * (1.0 - q)))
+
+# --- Einheiten -------------------------------------------------------------
+
+## Bilderfolge: 0 stehen, 1–8 laufen, 9–14 Angriff, 15 Abwehr, 16 Treffer, 17–22 Tod
+static func frame_of(u: Unit) -> int:
+	if u.dead:
+		return 17 + mini(5, int(u.dead_t * 9.0))
+	if u.flash > 0.55:
+		return 16
+	if u.moving:
+		return 1 + posmod(int(u.walk_t * 8.0 / TAU), 8)
+	var since := float(u.d["interval"]) - u.attack_t
+	if u.id == "schwert":
+		return 12 + int(since / 0.09) if since < 0.27 else (10 + int((0.24 - u.attack_t) / 0.121) if u.attack_t < 0.24 else 15)
+	return 13 if since < 0.16 else (14 if since < 0.4 else (10 + clampi(int((0.8 - u.attack_t) / 0.27), 0, 2) if u.attack_t < 0.8 else 9))
+
+static func draw_unit(ci: CanvasItem, u: Unit) -> void:
+	var k := 1.0 / Unit.SIZE
+	shadow(ci, 46.0 if u.id == "katapult" else 17.0)
+	if u.id == "katapult":
+		draw_catapult(ci, u.team, u.walk_t, float(u.d["interval"]) - u.attack_t, k, u.dead_t if u.dead else 0.0)
+	else:
+		draw_frame(ci, u.id, u.team, frame_of(u), Vector2.ZERO, 0.335 * k)
+	if u.carrying:
+		puff(ci, Vector2(-8, -52), 20, 0, Color(1, 0.7, 0.3, 0.7))
+
+static func shadow(ci: CanvasItem, r: float) -> void:
+	ci.draw_set_transform(Vector2(-r * 0.12, 0), 0.0, Vector2(1, 0.17))
+	ci.draw_texture_rect(tex("rauch"), Rect2(-r * 1.3, -r * 1.3, r * 2.6, r * 2.6), false, Color(0, 0, 0, 0.62))
+	ci.draw_set_transform(Vector2.ZERO)
+
+static func draw_frame(ci: CanvasItem, id: String, team: int, i: int, at: Vector2, k: float) -> void:
+	# Kamera: x -1,95..1,45 m, z -0,18..2,42 m bei 105 Bildpunkten je Meter
+	var o := Vector2(1.95, 2.42) * 105.0
+	ci.draw_set_transform(at, 0.0, Vector2(k, k))
+	ci.draw_texture_rect_region(tex("%s_%d" % [id, team]), Rect2(-o, FRAME), Rect2(Vector2(i % COLS, i / COLS) * FRAME, FRAME))
+	ci.draw_set_transform(Vector2.ZERO)
+
+## Katapult aus Rädern, Arm und Gestell. since = Sekunden seit dem Schuss.
+static func draw_catapult(ci: CanvasItem, team: int, walk: float, since: float, k: float, dead := 0.0) -> void:
+	var s := 0.235 * k
+	var u := 60.0 * s
+	var fall := minf(1.0, dead * 2.2)
+	var base := Vector2(0, fall * 7.0 * k)
+	for x: float in [-1.95, 2.05]:
+		put(ci, "katapult_rad", base + Vector2(x * u + 5 * k, -0.93 * u - 3.0 * k), Vector2(66, 66), s * 0.94, walk * 0.9, Color(0.55, 0.55, 0.58))
+	var fire := 1.22 * (minf(1.0, since / 0.07) if since < 0.07 else clampf(1.0 - (since - 0.35) / 1.1, 0.0, 1.0)) if since >= 0.0 else 0.0
+	put(ci, "katapult_arm_%d" % (1 if fire < 0.05 and dead == 0.0 else 0), base + Vector2(0.2 * u, -1.55 * u), Vector2(5.2, 1.6) * 60.0, s, -0.10 + fire + fall * 0.3)
+	put(ci, "katapult_gestell", base, Vector2(300, 330), s, fall * 0.07)
+	for x: float in [-2.0, 2.0]:
+		put(ci, "katapult_rad", base + Vector2(x * u + (x * 9.0 * fall), -0.90 * u + 1.5 * k), Vector2(66, 66), s, walk * 0.9 + fall * x)
+	flag(ci, base + Vector2(0.62 * u, -4.1 * u), walk * 0.35, COAT[team], 0.42 * k)
+	if dead > 0.0:
+		for j in 6:
+			puff(ci, base + Vector2(-30 + j * 11, -10 - dead * 14.0) * k, (12 + dead * 16) * k, j, Color(0.3, 0.27, 0.24, 0.5 * maxf(0.0, 1.0 - dead)))
+
+# --- Geschosse -------------------------------------------------------------
+
+static func draw_projectile(ci: CanvasItem, id: String, a: float, t: float) -> bool:
+	match id:
+		"bolzen", "harpune": put(ci, "bolzen", Vector2.ZERO, Vector2(84, 24), 0.27)
+		"faecher", "_pfeil": put(ci, "pfeil", Vector2.ZERO, Vector2(56, 16), 0.30)
+		"muehlstein", "_brocken", "_tonbombe": put(ci, "stein" if id != "muehlstein" else "bild_muehlstein", Vector2.ZERO, Vector2(50, 50) if id != "muehlstein" else Vector2(128, 128), 0.20 if id != "muehlstein" else 0.13, a)
+		"glutampel":
+			put(ci, "bild_glutampel", Vector2.ZERO, Vector2(128, 128), 0.10, a * 0.25)
+			flames(ci, Vector2(0, -9).rotated(a * 0.25), 7.0, t)
+		_: return false
+	return true

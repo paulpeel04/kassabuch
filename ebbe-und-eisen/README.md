@@ -46,3 +46,14 @@ godot --path . res://tests/photos.tscn -- <zielordner>
 ## Rechte
 
 Name, Welt, Figuren, Gefechte, Klänge und Musik sind eigens für dieses Spiel entstanden. Die Schriften stehen unter der SIL Open Font License (`assets/fonts/`).
+
+## Neue Grafik (Testszene „Rotfels“)
+
+Im Hauptmenü „Neue Grafik testen“. Die Umgebung `rotfels` in `data/environments.json` hat `"hd": true`; alle anderen Gefechte zeigen noch den alten Zeichenstil.
+
+- Bilder: `assets/hd/`, jedes Element ist eine eigene Datei (Burg je Seite und Schadenszustand, Klippe, Brücke, Berge, Himmel, Wolke, Figurenbögen, Katapultteile, Geschosse, Knopfringe). Eine Datei gleicher Größe ersetzen genügt zum Austauschen.
+- Erzeugung: `tools/blender/` (Python-Modul `bpy`): `burg.py`, `landschaft.py`, `himmel.py`, `figuren.py`, `geraet.py`, danach `packen.py`.
+- Darstellung: `scripts/art/hd_art.gd`, `scripts/art/hd_backdrop.gd`, `scripts/battle/hd_hud.gd`.
+- Vergleichsbilder: `godot --fixed-fps 60 --path . res://tests/szene.tscn -- <ordner>`
+- Der dritte runde Knopf oben links schaltet nur zum Testen die Schadenszustände durch.
+- Schrift Cinzel: SIL Open Font License, siehe `assets/fonts/LIZENZ_Cinzel_OFL.txt`.

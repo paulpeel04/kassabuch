@@ -34,6 +34,8 @@ var manual := false
 var lantern_away := [0.0, 0.0]
 var shake_amount := 0.0
 var mirrored := false
+## Gerenderte Grafik statt Zeichnung (Umgebung mit "hd" in data/environments.json)
+var hd := false
 var _layer: Node2D
 var _front: BattleFront
 var _reload := 1.0
@@ -50,16 +52,27 @@ func _ready() -> void:
 	economy = EconomyManager.new(level["gold"], 6.0 * (1.0 + ProgressionManager.fortress_bonus("kasse")))
 	weapons = ProgressionManager.unlocked_weapons() if cfg["mode"] != "frei" else GameData.visible_weapons()
 	roster = ProgressionManager.unlocked_units() if cfg["mode"] != "frei" else GameData.units.keys()
+	hd = GameData.environments[level["env"]].get("hd", false)
+	if hd:
+		weapons = ["bolzen", "faecher", "glutampel", "muehlstein"]
+		roster = HdArt.UNITS.duplicate()
 	for k: String in weapons + roster:
 		cooldowns[k] = 0.0
 	_reload = 1.0 - ProgressionManager.fortress_bonus("winde")
 	mirrored = SaveManager.data["settings"].get("side", "rechts") == "rechts"
 	world = Node2D.new()
 	add_child(world)
-	var back := Backdrop.new()
-	back.z_index = -50
-	world.add_child(back)
-	back.setup(level["env"])
+	if hd:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		var scene := HdBackdrop.new()
+		scene.z_index = -50
+		world.add_child(scene)
+		scene.setup()
+	else:
+		var back := Backdrop.new()
+		back.z_index = -50
+		world.add_child(back)
+		back.setup(level["env"])
 	_layer = Node2D.new()
 	world.add_child(_layer)
 	forts = [_fort(0, 400.0 * (1.0 + ProgressionManager.fortress_bonus("mauern")))]
@@ -68,12 +81,23 @@ func _ready() -> void:
 	else:
 		forts.append(_fort(1, level["hp"]))
 		ai = AIController.new(self, level, diff)
+	if hd:
+		var sea := HdBackdrop.Water.new()
+		sea.z_index = 14
+		world.add_child(sea)
+		sea.setup(self)
+		# Felskanten liegen vor dem Wasser
+		for side in 2:
+			var edge := HdBackdrop.cliff_edge(side)
+			edge.z_index = 15
+			world.add_child(edge)
 	_front = BattleFront.new()
 	_front.battle = self
 	_front.z_index = 15
 	world.add_child(_front)
 	effects = Effects.new()
 	effects.z_index = 20
+	effects.hd = hd
 	effects.flip = -1.0 if mirrored else 1.0
 	world.add_child(effects)
 	var ui := CanvasLayer.new()
@@ -97,6 +121,8 @@ func _fort(team: int, hp: float) -> Fortress:
 func _level_data() -> Dictionary:
 	if cfg["mode"] == "feldzug":
 		return GameData.level(cfg["level"])
+	if GameData.environments[cfg["env"]].get("hd", false) and cfg["mode"] == "frei":
+		return {"name": "Rotfels", "env": cfg["env"], "hp": 620, "income": 7.0, "units": {"schwert": 3, "bogen": 2, "katapult": 1}, "weapons": {"bolzen": 3, "faecher": 1, "glutampel": 1}, "fire": 4.6, "error": 66, "wind": rng.randi_range(-18, 18), "tide": {"period": 50, "high": 551}, "gold": 220}
 	return {"name": "Sturmflut" if cfg["mode"] == "sturmflut" else "Freies Gefecht", "env": cfg["env"], "hp": 950, "income": 8.0, "units": {"schwert": 3, "axt": 2, "bogen": 2, "reiter": 2, "katapult": 1, "drachenreiter": 1}, "weapons": {"bolzen": 3, "faecher": 1, "harpune": 1, "glutampel": 1}, "fire": 4.3, "error": 62, "wind": rng.randi_range(-25, 25), "tide": {"period": 46, "high": 547}, "gold": 200}
 
 
@@ -105,10 +131,15 @@ func _layout() -> void:
 	var off := Vector2((v.x - 1280.0) * 0.5, v.y - 720.0)
 	world.position = off + (Vector2(1280, 0) if mirrored else Vector2.ZERO)
 	world.scale.x = -1.0 if mirrored else 1.0
+	if hd:
+		# Breite Bildschirme rücken näher heran, damit die Szene das Bild füllt.
+		var k := clampf(v.x / 1440.0, 0.88, 1.5)
+		world.scale = Vector2(-k if mirrored else k, k)
+		world.position = Vector2(v.x * 0.5 + (640.0 * k if mirrored else -640.0 * k), v.y - 720.0 * k)
 
 
 func to_world(screen: Vector2) -> Vector2:
-	return (screen - world.position) * Vector2(world.scale.x, 1)
+	return (screen - world.position) / world.scale
 
 
 func _physics_process(dt: float) -> void:

@@ -157,6 +157,24 @@ func logic() -> void:
 	run(b, 5)
 	ok(not b.units[0].carrying and b.forts[0].hp < b.forts[0].max_hp * 0.4, "Kein Laternenraub in der Sturmflut")
 	b.free()
+	# Neue Grafikszene: gleiche Regeln, drei Bauzustände, Treffer auf der gerenderten Burg
+	b = battle({"mode": "frei", "env": "rotfels", "difficulty": "ruhig"})
+	ok(b.hd and b.roster == HdArt.UNITS, "Neue Grafik aktiv")
+	for t in 2:
+		var f: Fortress = b.forts[t]
+		for n in 3:
+			f.hp = f.max_hp * [1.0, 0.6, 0.25][n]
+			ok(HdArt.state(f) == n and ResourceLoader.exists("res://assets/hd/burg_%s_%d.png" % [HdArt.TEAM[t], n]), "Bauzustand %d/%d" % [t, n])
+		f.hp = f.max_hp
+		ok(f.contains(f.position + Vector2(-100 * f.scale.x, -120)) and not f.contains(f.position + Vector2(0, -290)), "Trefferfläche %d" % t)
+	for u: String in HdArt.UNITS:
+		b.spawn_unit(u, 0)
+		b.spawn_unit(u, 1)
+	run(b, 40)
+	ok(b.forts[0].hp < b.forts[0].max_hp or b.forts[1].hp < b.forts[1].max_hp, "Gefecht in der neuen Szene läuft")
+	for u: Unit in b.units:
+		ok(HdArt.frame_of(u) >= 0 and HdArt.frame_of(u) < 23, "Bildnummer " + u.id)
+	b.free()
 	# Fortschritt und Speichern
 	var out := ProgressionManager.book({"mode": "feldzug", "level": "l01", "difficulty": "ruhig", "won": true, "hp_share": 0.9, "damage_share": 1.0, "wave": 0})
 	ok(out["stars"] == 3 and out["amber"] == 60, "Belohnung")

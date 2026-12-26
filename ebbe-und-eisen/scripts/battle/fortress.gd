@@ -24,6 +24,9 @@ var loaded := 1.0
 var weapon_id := "bolzen"
 var time := 0.0
 var _body: Node2D
+var hd := false
+var _fire: Node2D
+var _state := 0
 
 
 func setup(b: Node, t: int, health: float) -> void:
@@ -33,9 +36,15 @@ func setup(b: Node, t: int, health: float) -> void:
 	hp = health
 	position = Vector2(130, Tide.EDGE_Y) if team == 0 else Vector2(1150, Tide.EDGE_Y)
 	scale.x = 1.0 if team == 0 else -1.0
+	hd = b is BattleManager and b.hd
 	_body = FortressBody.new()
 	_body.fort = self
 	add_child(_body)
+	if hd:
+		_fire = FortressFire.new()
+		_fire.fort = self
+		_fire.material = HdArt.additive()
+		add_child(_fire)
 
 
 func launcher_pos() -> Vector2:
@@ -48,7 +57,7 @@ func front_x() -> float:
 
 func contains(p: Vector2, r := 0.0) -> bool:
 	var l := Vector2((p.x - position.x) * scale.x, p.y - position.y)
-	for z in ZONES:
+	for z: Rect2 in (HdArt.ZONES[team] if hd else ZONES):
 		if z.grow(r).has_point(l):
 			return true
 	return false
@@ -98,6 +107,16 @@ func step(dt: float) -> void:
 		hp = minf(max_hp, hp + amount)
 		if stage() != before:
 			_body.queue_redraw()
+	if hd and HdArt.state(self) != _state:
+		var worse := HdArt.state(self) > _state
+		_state = HdArt.state(self)
+		_body.queue_redraw()
+		if worse:
+			battle.effects.collapse(position + Vector2(-30.0 * scale.x, -90))
+			battle.shake(9.0)
+			battle.sound("explosion")
+	if hd:
+		_fire.queue_redraw()
 	if fallen:
 		fall_t += dt
 		_body.position.y = 190.0 * ease(minf(fall_t / 2.2, 1.0), 2.2)
@@ -107,6 +126,10 @@ func step(dt: float) -> void:
 
 func _draw() -> void:
 	if fallen:
+		return
+	if hd:
+		HdArt.draw_live(self, self)
+		HdArt.draw_smoke(self, self, battle.wind)
 		return
 	FortressArt.draw_live(self, self)
 
@@ -118,4 +141,15 @@ class FortressBody extends Node2D:
 		show_behind_parent = true
 
 	func _draw() -> void:
+		if fort.hd:
+			HdArt.draw_body(self, fort)
+			return
 		FortressArt.draw_body(self, fort.team, 3 if fort.fallen else fort.stage())
+
+
+class FortressFire extends Node2D:
+	var fort: Fortress
+
+	func _draw() -> void:
+		if not fort.fallen:
+			HdArt.draw_fire(self, fort)

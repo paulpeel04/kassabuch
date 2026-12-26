@@ -8,9 +8,17 @@ const PAPER := Color("#eadbb4")
 const AMBER := Color("#c9922f")
 const CORAL := Color("#a63a24")
 
-static func title_font() -> Font: return load("res://assets/fonts/titel.woff2")
-static func text_font() -> Font: return load("res://assets/fonts/text.woff2")
-static func bold() -> Font: return load("res://assets/fonts/text_fett.woff2")
+static var _fonts := {}
+
+## Schriften bleiben geladen: Eine freigegebene Schrift, die ein Textfeld noch benutzt, löst Fehler aus.
+static func _font(n: String) -> Font:
+	if not _fonts.has(n):
+		_fonts[n] = load("res://assets/fonts/%s.woff2" % n)
+	return _fonts[n]
+
+static func title_font() -> Font: return _font("titel")
+static func text_font() -> Font: return _font("text")
+static func bold() -> Font: return _font("text_fett")
 
 static func panel(col: Color, cut := 14, pad := 18) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()

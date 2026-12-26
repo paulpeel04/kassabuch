@@ -166,7 +166,7 @@ func _attack_unit(target: Unit) -> void:
 		battle.shoot_arrow(self, target.center(), damage, castle_damage)
 	else:
 		target.hit(damage)
-		battle.effects.debris(target.center(), UnitArt.coat(target.team), 3, 60.0)
+		battle.effects.debris(target.center(), Color("#c9b48a") if battle.hd else UnitArt.coat(target.team), 3, 60.0)
 		battle.sound("treffer", 0.5)
 
 
@@ -197,9 +197,12 @@ func _draw() -> void:
 	if dead:
 		fade = clampf(1.6 - dead_t, 0.0, 1.0)
 	self_modulate = Color(1, 1, 1, fade)
-	UnitArt.draw(self, id, team, {"walk": walk_t, "moving": moving, "swing": swing, "dead": minf(dead_t * 3.2, 1.0) if dead else 0.0, "flash": flash, "rooted": rooted > 0.0, "carrying": carrying})
+	if battle.hd and id in HdArt.UNITS:
+		HdArt.draw_unit(self, self)
+	else:
+		UnitArt.draw(self, id, team, {"walk": walk_t, "moving": moving, "swing": swing, "dead": minf(dead_t * 3.2, 1.0) if dead else 0.0, "flash": flash, "rooted": rooted > 0.0, "carrying": carrying})
 	if not dead and hp < max_hp:
 		var w := 30.0
 		var y := -float(d["size"][1]) - 12.0
 		draw_rect(Rect2(-w * 0.5 - 1, y - 1, w + 2, 6), Color("#1d140e"))
-		draw_rect(Rect2(-w * 0.5, y, w * hp / max_hp, 4), Color("#f0a63a") if team == 0 else Color("#e9e0cf"))
+		draw_rect(Rect2(-w * 0.5, y, w * hp / max_hp, 4), Color("#6f94dd") if battle.hd and team == 0 else Color("#d9543f") if battle.hd else Color("#f0a63a") if team == 0 else Color("#e9e0cf"))

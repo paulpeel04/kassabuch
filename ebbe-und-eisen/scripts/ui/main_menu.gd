@@ -33,7 +33,9 @@ func _ready() -> void:
 	m.add_child(v)
 	v.add_child(UiKit.label("Ebbe & Eisen", 88, UiKit.PAPER, UiKit.title_font()))
 	v.add_child(UiKit.label("Zwei Festungen, ein Damm, die Flut dazwischen.", 21, Color("#cbbb96")))
-	v.add_child(UiKit.button("Feldzug", func() -> void: GameManager.goto("map"), true, 28))
+	v.add_child(UiKit.button("Neue Grafik testen", func() -> void:
+		GameManager.start_battle({"mode": "frei", "env": "rotfels", "difficulty": "ruhig"}), true, 28))
+	v.add_child(UiKit.button("Feldzug", func() -> void: GameManager.goto("map")))
 	v.add_child(UiKit.button("Sturmflut" + ("  (Rekord: Welle %d)" % SaveManager.data["endless_best"] if int(SaveManager.data["endless_best"]) > 0 else ""), func() -> void:
 		GameManager.start_battle({"mode": "sturmflut", "env": GameData.environments["order"].pick_random(), "difficulty": SaveManager.data["difficulty"]})))
 	v.add_child(UiKit.button("Freies Gefecht", func() -> void: GameManager.goto("skirmish")))

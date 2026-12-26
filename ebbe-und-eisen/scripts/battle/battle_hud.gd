@@ -10,7 +10,7 @@ var _note_t := 0.0
 var _hint: Label
 var _hint_i := 0
 var _pause: Control
-var _gauge: Gauge
+var _gauge: Control
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -21,7 +21,7 @@ func _ready() -> void:
 	dock.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	dock.offset_left = s.x
 	dock.offset_right = -s.x
-	dock.offset_top = -88 - s.y * 0.4
+	dock.offset_top = (-106.0 if battle.hd else -88.0) - s.y * 0.4
 	dock.offset_bottom = -s.y * 0.4
 	dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dock)
@@ -42,12 +42,20 @@ func _ready() -> void:
 	top.offset_top = s.y
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(top)
-	top.add_child(_small("Pause", toggle_pause))
+	if battle.hd:
+		_round(top, "pause", toggle_pause)
+		_round(top, "tempo", func() -> void: battle.speed = 2.0 if battle.speed == 1.0 else 1.0)
+		_round(top, "schaden", show_damage)
+	else:
+		top.add_child(_small("Pause", toggle_pause))
 	var fast: Button = _small("1×", func() -> void: pass)
 	fast.pressed.connect(func() -> void:
 		battle.speed = 2.0 if battle.speed == 1.0 else 1.0
 		fast.text = "%d×" % int(battle.speed))
-	top.add_child(fast)
+	if battle.hd:
+		fast.free()
+	else:
+		top.add_child(fast)
 	var gap2 := Control.new()
 	gap2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gap2.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -56,7 +64,12 @@ func _ready() -> void:
 	_taler.add_theme_constant_override("outline_size", 8)
 	_taler.add_theme_color_override("font_outline_color", Color(UiKit.INK, 0.75))
 	top.add_child(_taler)
-	_gauge = Gauge.new()
+	if battle.hd:
+		_taler.add_theme_font_override("font", HdHud.font())
+		_taler.add_theme_color_override("font_color", Color("#e6cf9c"))
+		_taler.add_theme_font_size_override("font_size", 27)
+		_taler.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_gauge = HdHud.Gauges.new() if battle.hd else Gauge.new()
 	_gauge.battle = battle
 	_gauge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -69,16 +82,33 @@ func _ready() -> void:
 		l.add_theme_constant_override("outline_size", 10)
 		l.add_theme_color_override("font_outline_color", Color(UiKit.INK, 0.8))
 		add_child(l)
-	_note.offset_top = 108
+	if battle.hd:
+		_note.add_theme_font_override("font", HdHud.font())
+		_note.add_theme_font_size_override("font_size", 40)
+	_note.offset_top = 128 if battle.hd else 108
 	_hint.offset_top = 172
 	announce(battle.level["name"])
 
-func _card(id: String, key: String) -> BattleCard:
-	var c := BattleCard.new()
+func _card(id: String, key: String) -> Control:
+	var c = HdHud.Round.new() if battle.hd else BattleCard.new()
 	c.id = id
 	c.battle = battle
 	c.hotkey = key
 	return c
+
+func _round(to: Control, kind: String, f: Callable) -> void:
+	var b := HdHud.Menu.new()
+	b.kind = kind
+	b.battle = battle
+	b.action = f
+	to.add_child(b)
+
+## Nur im Grafiktest: beide Burgen der Reihe nach in den nächsten Schadenszustand versetzen.
+func show_damage() -> void:
+	var s := (HdArt.state(battle.forts[1]) + 1) % 3
+	for f: Fortress in battle.forts:
+		f.hp = f.max_hp * [1.0, 0.6, 0.25][s]
+	announce(["Unversehrt", "Beschädigt", "Schwer zerstört"][s])
 
 func _small(t: String, f: Callable) -> Button:
 	var b := UiKit.button(t, f, false, 20)
