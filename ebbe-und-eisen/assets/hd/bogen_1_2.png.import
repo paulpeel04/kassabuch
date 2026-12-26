@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d3cg1ecy7r0il"
-path="res://.godot/imported/bogen_1.png-5285c0874cd9c05f21e0733191b02958.ctex"
+uid="uid://cowgc6wj0u3sv"
+path="res://.godot/imported/bogen_1_2.png-f5bc56787fe4d9782d8cfdf846b2853c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/hd/bogen_1.png"
-dest_files=["res://.godot/imported/bogen_1.png-5285c0874cd9c05f21e0733191b02958.ctex"]
+source_file="res://assets/hd/bogen_1_2.png"
+dest_files=["res://.godot/imported/bogen_1_2.png-f5bc56787fe4d9782d8cfdf846b2853c.ctex"]
 
 [params]
 

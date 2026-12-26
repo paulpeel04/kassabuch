@@ -24,17 +24,29 @@ func _ready() -> void:
 	b = _battle()
 	for t in 2:
 		for k in 6:
-			b.spawn_unit(id, t).position.x = 640.0 + (60.0 + 46.0 * k) * (-1 if t == 0 else 1) * (1.0 if id == "schwert" else 1.6)
+			b.spawn_unit(id, t).position.x = 640.0 + (60.0 + 46.0 * k) * (-1 if t == 0 else 1) * (1.6 if id in ["bogen", "reiter"] else 1.0)
 	for k in 361:
 		b.step(1.0 / 60.0)
 		if k % 40 == 0: await _shot("gefecht_%d" % (k / 40))
+	b.free()
+	# Alle Truppen zugleich
+	b = _battle()
+	for t in 2:
+		var x := 90.0
+		for u: String in ["schwert", "axt", "schwert", "reiter", "axt", "bogen", "schwert", "bogen", "katapult"]:
+			if not u in HdArt.units(): continue
+			b.spawn_unit(u, t).position.x = 640.0 + x * (-1 if t == 0 else 1)
+			x += 42.0
+	for k in 301:
+		b.step(1.0 / 60.0)
+		if k % 50 == 0: await _shot("alle_%d" % (k / 50))
 	b.free()
 	# Bewegungsablauf eines Zweikampfs, zwölf Bilder im Abstand von 1/15 Sekunde ab dem Ausholen
 	b = _battle()
 	var a := b.spawn_unit(id, 0)
 	var e := b.spawn_unit(id, 1)
 	a.position.x = 600.0
-	e.position.x = 645.0 if id == "schwert" else 720.0
+	e.position.x = {"schwert": 645.0, "axt": 648.0, "reiter": 664.0}.get(id, 720.0)
 	e.hp = 14.0 if id == "schwert" else 12.0
 	var n := -1
 	for k in 400:

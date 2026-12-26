@@ -24,6 +24,7 @@ var swing := 0.0
 var rooted := 0.0
 var burning := 0.0
 var lane := 0.0
+var lane_goal := 0.0
 var dead := false
 var dead_t := 0.0
 var moving := false
@@ -55,6 +56,7 @@ func setup(b: Node, unit_id: String, t: int, hp_mul: float, dmg_mul: float) -> v
 		# Drei Reihen in der Tiefe, reihum besetzt
 		var n: int = battle.count_spawn(team, id)
 		lane = [1.0, -9.0, 10.0][n % 3]
+		lane_goal = lane
 		look = (n + n / 3) % 3
 		material = HdArt.sharp()
 	walk_t = battle.rng.randf() * TAU
@@ -139,17 +141,39 @@ func _formed() -> bool:
 
 ## Abstand, den ein nachrückender Kamerad halten muss: in derselben Reihe zwei Körperbreiten, sonst eine.
 func _spacing(o: Unit) -> float:
-	return float(d["size"][0]) * SIZE * (1.95 if is_equal_approx(o.lane, lane) else 1.1)
+	return float(d["size"][0]) * SIZE * (1.95 if absf(o.lane - lane) < 5.0 else 1.1)
 
 
 func _blocked() -> bool:
 	for o: Unit in battle.units:
-		if o == self or o.team != team or o.dead or o.id != id or o.carrying:
+		if o == self or o.team != team or o.dead or o.carrying:
+			continue
+		# Andere Truppen halten nur auf, wenn sie im Nahkampf stehen; Schützen werden umgangen.
+		if o.id != id and (not o.engaged or o.d.get("ranged", false)):
 			continue
 		var ahead := (o.position.x - position.x) * dir
 		if ahead > 0.0 and ahead < _spacing(o):
 			return true
 	return false
+
+
+## Geht einem stehenden oder langsameren Kameraden in eine freie Reihe aus dem Weg.
+func _sidestep(dt: float) -> void:
+	var clear := {1.0: true, -9.0: true, 10.0: true}
+	for o: Unit in battle.units:
+		if o == self or o.team != team or o.dead or o.id == id or not HdArt.ANIM.has(o.id):
+			continue
+		var ahead := (o.position.x - position.x) * dir
+		if ahead > -20.0 and ahead < 80.0:
+			for y: float in clear:
+				if absf(o.lane - y) < 5.0:
+					clear[y] = false
+	if not clear.get(lane_goal, true):
+		for y: float in clear:
+			if clear[y]:
+				lane_goal = y
+				break
+	lane = move_toward(lane, lane_goal, dt * 32.0)
 
 
 ## Erster Schlag erst nach dem Ausholen: Der Schaden fällt auf das Aufprallbild.
@@ -171,7 +195,7 @@ func _step_ground(dt: float) -> void:
 	var reach := float(d["range"])
 	if _formed():
 		# Wer schräg hinter dem Vordermann steht, kämpft mit; alle weiteren warten.
-		reach += float(d["size"][0]) * SIZE * 1.15
+		reach += minf(28.0, float(d["size"][0]) * SIZE * 1.15)
 		if not _blocked():
 			reach = float(d["range"])
 	if target != null:
@@ -199,6 +223,8 @@ func _step_ground(dt: float) -> void:
 	if _formed() and _blocked():
 		return
 	moving = true
+	if _formed():
+		_sidestep(dt)
 	position.x += dir * _ground_speed() * dt
 
 

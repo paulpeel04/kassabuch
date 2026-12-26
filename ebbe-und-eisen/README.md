@@ -57,7 +57,8 @@ Im Hauptmenü „Neue Grafik testen“. Die Umgebung `rotfels` in `data/environm
 - Vergleichsbilder: `godot --fixed-fps 60 --path . res://tests/szene.tscn -- <ordner>`
 - Der dritte runde Knopf oben links schaltet nur zum Testen die Schadenszustände durch.
 - Schrift Cinzel: SIL Open Font License, siehe `assets/fonts/LIZENZ_Cinzel_OFL.txt`.
-- Fußtruppen: `tools/blender/krieger.py <schwert|bogen> <team> <variante> <ordner>` rendert die Einzelbilder, `tools/blender/bogen.py` packt sie dicht und schreibt die Lage nach `data/figuren.json`. Jede Seite hat drei Aussehen je Truppe.
+- Fußtruppen: `tools/blender/krieger.py <schwert|bogen|axt|reiter> <team> <variante> <ordner>` rendert die Einzelbilder, `tools/blender/bogen.py` packt sie dicht und schreibt die Lage nach `data/figuren.json`. Jede Seite hat drei Aussehen je Truppe.
 - Schwertkämpfer: 62 Bilder je Aussehen (Stehen 10, Laufen 16, Angriff 16, Treffer 6, Tod 14). Aufteilung: `ANIM` in `scripts/art/hd_art.gd`; der Schaden fällt auf die Mitte des Angriffs.
+- Bogenschütze (70 Bilder), Axtkämpfer (66) und Reiter (62, Pferd in `tools/blender/pferd.py`) nutzen denselben Aufbau. Knopfreihenfolge: `UNITS`; Truppen ohne fertige Bilder blendet `HdArt.units()` aus.
 - Reihenordnung (nur Szenen mit `"hd": true`): drei Reihen in der Tiefe, fester Mindestabstand, der schräg dahinter Stehende kämpft mit, alle weiteren warten.
 - Kontrollbilder einer Truppe: `godot --fixed-fps 60 --path . res://tests/kontrolle.tscn -- <ordner> schwert`

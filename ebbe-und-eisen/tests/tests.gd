@@ -226,7 +226,7 @@ func logic() -> void:
 				if HdArt.frame_of(u) != 34:
 					wrong += 1
 			for o: Unit in b.units:
-				if o != u and o.team == u.team and not o.dead and is_equal_approx(o.lane, u.lane):
+				if o != u and o.team == u.team and not o.dead and absf(o.lane - u.lane) < 5.0:
 					near = minf(near, absf(o.position.x - u.position.x))
 				elif o != u and o.team == u.team and not o.dead:
 					beside = minf(beside, absf(o.position.x - u.position.x))
@@ -248,6 +248,36 @@ func logic() -> void:
 		var n := range(r[0], r[0] + r[1]).filter(func(f: int) -> bool: return seen.has(f)).size()
 		ok(n >= ceili(r[1] * 0.5), "Bilderfolge %s: %d von %d" % [part, n, r[1]])
 	b.free()
+	# Axtkämpfer und Reiter: Schaden auf dem Aufprallbild, alle Bilderfolgen
+	for id: String in ["axt", "reiter"]:
+		b = battle({"mode": "frei", "env": "rotfels", "difficulty": "ruhig"})
+		a = b.spawn_unit(id, 0)
+		e = b.spawn_unit(id, 1)
+		a.position.x = 580.0
+		e.position.x = 700.0 if id == "axt" else 860.0
+		seen = {}
+		hits = 0
+		wrong = 0
+		for k in 1200:
+			if k == 330:
+				a.root(1.0)
+				a.hit(1.0)
+			var was := {}
+			for u: Unit in b.units:
+				was[u] = u.attack_t
+			b.step(1.0 / 60.0)
+			for u: Unit in b.units:
+				seen[HdArt.frame_of(u)] = true
+				if not u.dead and was.has(u) and u.attack_t > was[u] and is_equal_approx(u.attack_t, float(u.d["interval"])):
+					hits += 1
+					wrong += int(HdArt.frame_of(u) != int(HdArt.ANIM[id]["hieb"][0] + HdArt.ANIM[id]["hieb"][1] / 2))
+		print("Messung %s: %d Hiebe, %d daneben" % [id, hits, wrong])
+		ok(hits >= 8 and wrong == 0, "%s, Schaden auf dem Aufprallbild: %d, daneben %d" % [id, hits, wrong])
+		for part: String in ["steh", "lauf", "hieb", "treffer", "tod"]:
+			var r: Array = HdArt.ANIM[id][part]
+			var n := range(r[0], r[0] + r[1]).filter(func(f: int) -> bool: return seen.has(f)).size()
+			ok(n >= ceili(r[1] * 0.5), "Bilderfolge %s %s: %d von %d" % [id, part, n, r[1]])
+		b.free()
 	# Bogenschütze: alle Bilderfolgen, jeder Pfeil fliegt im Bild des Loslassens aus der Bogenhand
 	b = battle({"mode": "frei", "env": "rotfels", "difficulty": "ruhig"})
 	a = b.spawn_unit("bogen", 0)

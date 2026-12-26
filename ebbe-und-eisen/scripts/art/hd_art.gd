@@ -11,7 +11,8 @@ const ZONES := [
 	[Rect2(-164, -200, 108, 200), Rect2(-156, -300, 44, 100), Rect2(-54, -150, 112, 150), Rect2(54, -170, 66, 170)],
 	[Rect2(-192, -270, 50, 270), Rect2(-140, -230, 116, 230), Rect2(-150, -80, 206, 80), Rect2(54, -170, 66, 170)],
 ]
-const UNITS := ["schwert", "bogen", "katapult"]
+## Reihenfolge der Truppenknöpfe: Belagerungsgerät, Fernkampf, Nahkampf
+const UNITS := ["katapult", "bogen", "reiter", "axt", "schwert"]
 static var _cache := {}
 static var _add: CanvasItemMaterial
 
@@ -128,17 +129,21 @@ static func flames(ci: CanvasItem, at: Vector2, s: float, t: float) -> void:
 const ANIM := {
 	"schwert": {"steh": [0, 10], "lauf": [10, 16], "hieb": [26, 16], "treffer": [42, 6], "tod": [48, 14]},
 	"bogen": {"steh": [0, 10], "lauf": [10, 16], "hieb": [26, 24], "treffer": [50, 6], "tod": [56, 14]},
+	"axt": {"steh": [0, 10], "lauf": [10, 16], "hieb": [26, 20], "treffer": [46, 6], "tod": [52, 14]},
+	"reiter": {"steh": [0, 10], "lauf": [10, 16], "hieb": [26, 16], "treffer": [42, 6], "tod": [48, 14]},
 }
 ## Sekunden vom Ausholen bis zum Aufprall und vom Aufprall bis zurück in die Deckung
-const WINDUP := {"schwert": 0.34, "bogen": 1.1}
-const FOLLOW := {"schwert": 0.30, "bogen": 0.55}
+const WINDUP := {"schwert": 0.34, "bogen": 1.1, "axt": 0.5, "reiter": 0.45}
+const FOLLOW := {"schwert": 0.30, "bogen": 0.55, "axt": 0.42, "reiter": 0.38}
 ## Rest des Ausholens beim ersten Angriff: Der Bogenschütze trägt den ersten Pfeil schon in der Hand.
-const READY := {"schwert": 0.34, "bogen": 0.53}
+const READY := {"schwert": 0.34, "bogen": 0.53, "axt": 0.5, "reiter": 0.45}
 const LOOKS := 3
 ## Bogenhand im Bild des Loslassens, in Spieleinheiten ab dem Fußpunkt
 const BOW_HAND := Vector2(24, -53)
 ## Gleicht Schrittlänge der Bilder (35,0) und Weg im Spiel (32,7 je Schrittfolge) ab: Füße rutschen nicht.
-const STRIDE := 0.934
+const STRIDE := {"reiter": 0.473}
+## Der Reiter ist wegen seiner Größe mit 90 statt 105 Bildpunkten je Meter gerendert.
+const ZOOM := {"reiter": 105.0 / 90.0}
 static var _frames := {}
 static var _sharp: ShaderMaterial
 
@@ -158,7 +163,7 @@ static func frame_of(u: Unit) -> int:
 	if u.hurt_t > 0.0:
 		return _pick(u.id, "treffer", 1.0 - u.hurt_t / Unit.HURT_TIME)
 	if u.moving:
-		return _pick(u.id, "lauf", fposmod(u.walk_t / TAU * STRIDE, 1.0))
+		return _pick(u.id, "lauf", fposmod(u.walk_t / TAU * STRIDE.get(u.id, 0.934), 1.0))
 	return _pick(u.id, "steh", fposmod(u.walk_t * 0.5, 1.0))
 
 ## Hält kleine Figuren scharf: feinere Bildstufe als üblich und etwas mehr Licht in den Tiefen.
@@ -174,10 +179,18 @@ void fragment(){
 }")
 	return _sharp
 
-## Ein Bild aus dem dicht gepackten Bogen: [x, y, Breite, Höhe, Abstand zum Fußpunkt x, y]
-static func draw_fighter(ci: CanvasItem, id: String, team: int, look: int, i: int, k: float, jolt := 0.0) -> void:
+static func _load() -> void:
 	if _frames.is_empty():
 		_frames = JSON.parse_string(FileAccess.get_file_as_string("res://data/figuren.json"))
+
+## Truppen, deren Bilder vorliegen, in Knopfreihenfolge
+static func units() -> Array:
+	_load()
+	return UNITS.filter(func(id: String) -> bool: return not ANIM.has(id) or _frames.has(id + "_0_0"))
+
+## Ein Bild aus dem dicht gepackten Bogen: [x, y, Breite, Höhe, Abstand zum Fußpunkt x, y]
+static func draw_fighter(ci: CanvasItem, id: String, team: int, look: int, i: int, k: float, jolt := 0.0) -> void:
+	_load()
 	var n := "%s_%d_%d" % [id, team, look]
 	var f: Array = _frames[n][i]
 	ci.draw_set_transform(Vector2(-2.6 * jolt, 0), -0.055 * jolt, Vector2(k, k))
@@ -186,14 +199,14 @@ static func draw_fighter(ci: CanvasItem, id: String, team: int, look: int, i: in
 
 static func draw_unit(ci: CanvasItem, u: Unit) -> void:
 	var k := 1.0 / Unit.SIZE
-	shadow(ci, 46.0 if u.id == "katapult" else 17.0)
+	shadow(ci, 46.0 if u.id == "katapult" else 34.0 if u.id == "reiter" else 17.0)
 	if u.id == "katapult":
 		draw_catapult(ci, u.team, u.walk_t, float(u.d["interval"]) - u.attack_t, k, u.dead_t if u.dead else 0.0)
 	elif ANIM.has(u.id):
 		# Treffer mitten im Angriff: kurzer Rückstoß statt eines Bildsprungs
 		var jolt := sin(PI * u.hurt_t / Unit.HURT_TIME) if u.engaged and not u.dead else 0.0
 		# Hintere Reihe etwas kleiner, vordere etwas größer
-		draw_fighter(ci, u.id, u.team, u.look, frame_of(u), 0.345 * k * (1.0 + u.lane * 0.005), jolt)
+		draw_fighter(ci, u.id, u.team, u.look, frame_of(u), 0.345 * ZOOM.get(u.id, 1.0) * k * (1.0 + u.lane * 0.005), jolt)
 	if u.carrying:
 		puff(ci, Vector2(-8, -52), 20, 0, Color(1, 0.7, 0.3, 0.7))
 
@@ -226,7 +239,8 @@ static func draw_projectile(ci: CanvasItem, id: String, a: float, t: float) -> b
 	match id:
 		"bolzen", "harpune": put(ci, "bolzen", Vector2.ZERO, Vector2(84, 24), 0.27)
 		"faecher": put(ci, "pfeil", Vector2.ZERO, Vector2(56, 16), 0.30)
-		"_pfeil": put(ci, "pfeil", Vector2.ZERO, Vector2(56, 16), 0.45)
+		"_pfeil":   # so lang und dünn wie der Pfeil auf der Sehne
+			ci.draw_texture_rect(tex("pfeil"), Rect2(-15.0, -1.7, 30.0, 3.4), false)
 		"muehlstein", "_brocken", "_tonbombe": put(ci, "stein" if id != "muehlstein" else "bild_muehlstein", Vector2.ZERO, Vector2(50, 50) if id != "muehlstein" else Vector2(128, 128), 0.20 if id != "muehlstein" else 0.13, a)
 		"glutampel":
 			put(ci, "bild_glutampel", Vector2.ZERO, Vector2(128, 128), 0.10, a * 0.25)

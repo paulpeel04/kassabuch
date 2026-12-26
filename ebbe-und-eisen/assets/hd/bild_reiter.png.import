@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://g33hx1k35h3j"
-path="res://.godot/imported/bogen_0.png-bd1172cb65c3254b85f510bc6d0bfe8a.ctex"
+uid="uid://8l4uqj1m553v"
+path="res://.godot/imported/bild_reiter.png-371084f7294e41d972b9b53711e51dda.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/hd/bogen_0.png"
-dest_files=["res://.godot/imported/bogen_0.png-bd1172cb65c3254b85f510bc6d0bfe8a.ctex"]
+source_file="res://assets/hd/bild_reiter.png"
+dest_files=["res://.godot/imported/bild_reiter.png-371084f7294e41d972b9b53711e51dda.ctex"]
 
 [params]
 
