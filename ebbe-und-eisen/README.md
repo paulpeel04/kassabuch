@@ -1,0 +1,48 @@
+# Ebbe & Eisen
+
+Mittelalterliches Festungsduell für Windows, Browser und Handy im Querformat. Godot 4.5, GDScript.
+
+Zwei Burgen, eine Holzbrücke, dazwischen das Meer: Geschütz spannen, Truppen rufen, die gegnerische Burg brechen oder ihre Sturmlaterne stehlen.
+
+## Spielen
+
+- **Zielen:** irgendwo im Bild ziehen und loslassen. Ziehen in Gegenrichtung des Ziels, weiter ziehen heißt stärker schießen. In den Einstellungen gibt es auch „Freihand“ (ohne Vorschau, +15 % Beute) und „Tippen“.
+- **Waffen:** Karten unten links oder Tasten 1–9.
+- **Truppen:** Karten unten rechts oder Q W E R T Z. Sie kosten Taler; Taler kommen von selbst und durch Abschüsse.
+- **Flut:** Die Uhr oben zeigt, wann sie wechselt. Bei Flut waten Fußtruppen langsam, Reiter nicht, und Feuer erlischt.
+- **Laterne:** Ist eine Burg auf höchstens die Hälfte beschädigt, können Schwert- und Axtkämpfer die Laterne rauben. Bringst du sie heim, hast du gewonnen.
+- **Bernstein** aus gewonnenen Gefechten bezahlt Verbesserungen in der Werkstatt.
+
+Spielarten: Feldzug (12 Gefechte), Sturmflut (endlose Wellen), Freies Gefecht. Drei Schwierigkeitsgrade.
+
+## Bearbeiten und bauen
+
+1. Godot 4.5.1 (Standard) laden, `project.godot` importieren, F5 drücken.
+2. Exportvorlagen über *Editor → Exportvorlagen verwalten* laden.
+3. *Projekt → Exportieren*: „Windows“ oder „Web“.
+4. Für die Browser-Fassung mit eigener Ladeseite danach `python3 tools/web_paket.py`; das Ergebnis liegt in `build/paket`.
+
+Eine echte iPhone-App ist noch nicht eingerichtet. Dafür braucht es einen Mac mit Xcode und einen Apple-Entwicklerzugang.
+
+## Aufbau
+
+| Ordner | Inhalt |
+| --- | --- |
+| `data/` | Truppen, Waffen, Verbesserungen, Gefechte, Schwierigkeit als JSON |
+| `scripts/core/` | Daten, Speicherstand, Ton, Fortschritt |
+| `scripts/battle/` | Gefecht, Gegner, Flut, Wellen, Anzeige |
+| `scripts/art/` | alle Zeichnungen (im Code gezeichnet, keine Bilddateien) |
+| `scripts/ui/` | Menüs |
+| `tests/` | Prüfungen, Probegefechte, Bildschirmfotos |
+
+## Prüfen
+
+```
+godot --headless --path . res://tests/tests.tscn
+godot --headless --path . res://tests/tests.tscn -- balance rau
+godot --path . res://tests/photos.tscn -- <zielordner>
+```
+
+## Rechte
+
+Name, Welt, Figuren, Gefechte, Klänge und Musik sind eigens für dieses Spiel entstanden. Die Schriften stehen unter der SIL Open Font License (`assets/fonts/`).

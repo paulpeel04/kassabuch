@@ -3,7 +3,7 @@ extends RefCounted
 ## Modus "Sturmflut": immer größere Wellen aus der Nebelbank, bis die Laternenfeste fällt.
 
 const GAP := 24.0
-const ENTRY := {"wattlaeufer": 1, "deichwaechter": 2, "armbruster": 4, "stelzengaenger": 5, "drachenreiter": 7, "sturmramme": 8}
+const ENTRY := {"schwert": 1, "axt": 2, "bogen": 4, "reiter": 5, "drachenreiter": 7, "katapult": 8}
 
 var battle: Node
 var diff: Dictionary
@@ -36,7 +36,7 @@ func _start_wave() -> void:
 	while budget >= 40.0:
 		var k: String = choices[battle.rng.randi() % choices.size()]
 		if float(GameData.units[k]["cost"]) > budget:
-			k = "wattlaeufer"
+			k = "schwert"
 		budget -= float(GameData.units[k]["cost"])
 		queue.append(k)
 	battle.on_wave(wave)

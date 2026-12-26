@@ -1,0 +1,212 @@
+extends Node
+## Aufruf: godot --headless --path . res://tests/tests.tscn -- [balance ruhig|rau|orkan]
+var fails := 0
+var count := 0
+
+func ok(cond: bool, what: String) -> void:
+	count += 1
+	if not cond:
+		fails += 1
+		print("FEHLER: ", what)
+
+func battle(cfg: Dictionary) -> BattleManager:
+	GameManager.battle_config = cfg
+	var b: BattleManager = load("res://scenes/battle/battle.tscn").instantiate()
+	b.manual = true
+	add_child(b)
+	b.rng.seed = 11
+	return b
+
+func quiet(cfg := {"mode": "frei", "env": "morgenwatt", "difficulty": "rau"}) -> BattleManager:
+	var b := battle(cfg)
+	b.ai.income = 0.0
+	b.ai.budget = 0.0
+	b.ai.fire_t = 1e9
+	b.wind = 0.0
+	b.economy.taler = 5000
+	return b
+
+func run(b: BattleManager, sec: float) -> void:
+	for i in int(sec * 60):
+		b.step(1.0 / 60.0)
+
+func _ready() -> void:
+	SaveManager.path = "user://test.json"
+	SaveManager.data = SaveManager.defaults()
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 1 and args[0] == "balance":
+		balance(args[1])
+	else:
+		logic()
+		print("%d Prüfungen, %d Fehler" % [count, fails])
+	get_tree().quit(1 if fails else 0)
+
+func logic() -> void:
+	for l: Dictionary in GameData.levels:
+		ok(GameData.environments.has(l["env"]), "Umgebung " + l["id"])
+		for u: String in l["units"].keys() + l["unlock_units"]: ok(GameData.units.has(u), "Truppe " + u)
+		for w: String in l["weapons"].keys() + l["unlock_weapons"]: ok(GameData.weapons.has(w), "Waffe " + w)
+	for wind: float in [-40.0, 0.0, 40.0]:
+		var v := Ballistics.aim(Vector2(216, 372), Vector2(1100, 480), wind)
+		var p := Vector2(216, 372)
+		var best := INF
+		for i in 400:
+			var r := Ballistics.advance(p, v, wind, 1.0 / 60.0)
+			p = r[0]; v = r[1]
+			best = minf(best, p.distance_to(Vector2(1100, 480)))
+		ok(best < 9.0, "Ballistik bei Wind %d: %.1f" % [wind, best])
+	# Jede Waffe beschädigt die gegnerische Festung und jede Truppe kommt an
+	for id: String in ["bolzen", "faecher", "harpune", "glutampel", "muehlstein", "donnerfass"]:
+		var b := quiet()
+		b.selected = id
+		ok(b.fire(Ballistics.aim(b.forts[0].launcher_pos(), b.forts[1].position + Vector2(-60, -40), 0)), "Schuss " + id)
+		run(b, 3.5)
+		ok(b.forts[1].hp < b.forts[1].max_hp, id + " trifft Festung")
+		ok(not b.is_ready(id) or b.cooldowns[id] == 0.0, id + " lädt")
+		b.free()
+	for id: String in GameData.units:
+		var b := quiet()
+		b.use_card(id)
+		ok(b.units.size() == 1, id + " erscheint")
+		run(b, 75)
+		ok(b.forts[1].hp < b.forts[1].max_hp, id + " greift Festung an")
+		b.free()
+	for id: String in ["bolzen", "faecher", "harpune", "glutampel", "fangnetz", "muehlstein", "donnerfass"]:
+		var b := quiet()
+		var u := b.spawn_unit("axt", 1)
+		u.position.x = 700
+		u.rooted = 0.0
+		b.selected = id
+		b.fire(Ballistics.aim(b.forts[0].launcher_pos(), Vector2(676, Tide.ground_y(676) - 22), 0))
+		run(b, 2.4)
+		ok(u.hp < u.max_hp, id + " trifft Truppe")
+		if id == "fangnetz": ok(u.rooted > 0.0, "Netz hält fest")
+		b.free()
+	# Flut bremst Fußtruppen, nicht Reiter
+	var b := quiet()
+	b.use_card("sturmglocke")
+	run(b, 1.6)
+	var foot := b.spawn_unit("schwert", 0)
+	var horse := b.spawn_unit("reiter", 0)
+	foot.position.x = 600; horse.position.x = 600
+	run(b, 3)
+	ok(b.tide.is_flooded(640), "Glocke bringt Flut")
+	ok(foot.position.x < 660 and horse.position.x > 750, "Flut bremst nur Fußtruppen")
+	b.add_fire(Vector2(640, 570), 0, 10, 50, 5)
+	ok(b.fires.is_empty(), "Feuer erlischt im Wasser")
+	b.free()
+	# Reparatur
+	b = quiet()
+	b.forts[0].hp = 100
+	b.use_card("maurer")
+	run(b, 7)
+	ok(b.forts[0].hp > 160, "Maurer repariert")
+	b.free()
+	# Laternenraub
+	b = quiet()
+	b.use_card("schwert")
+	b.units[0].position.x = 1000
+	b.forts[1].hp = b.forts[1].max_hp * 0.4
+	run(b, 1.5)
+	ok(b.units[0].carrying, "Laterne geraubt")
+	run(b, 60)
+	ok(b.over and b.won, "Raub bringt Sieg")
+	b.free()
+	# Bogenschütze gegen Drachen
+	b = quiet()
+	b.spawn_unit("drachenreiter", 1)
+	var hp0: float = b.units[0].hp
+	for i in 3:
+		b.spawn_unit("bogen", 0).position.x = 350
+	run(b, 16)
+	ok(b.units.is_empty() or b.units[0].team == 0 or b.units[0].hp < hp0, "Bogen trifft Drachen")
+	b.free()
+	# Niederlage und Sieg durch Zerstörung
+	for i in 2:
+		b = quiet()
+		b.forts[i].hit(99999, Vector2.ZERO)
+		run(b, 0.2)
+		ok(b.over and b.won == (i == 1), "Ende durch Zerstörung %d" % i)
+		b.free()
+	# Ziehen als echte Eingabe, für beide Spielerseiten
+	for side: String in ["links", "rechts"]:
+		SaveManager.data["settings"]["side"] = side
+		b = quiet()
+		var from := Vector2(600, 300)
+		for s: Array in [[true, from], [false, from + Vector2(-150 if side == "links" else 150, 90)]]:
+			if not s[0]:
+				var mo := InputEventMouseMotion.new()
+				mo.position = s[1]
+				b._unhandled_input(mo)
+			var e := InputEventMouseButton.new()
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.pressed = s[0]
+			e.position = s[1]
+			b._unhandled_input(e)
+		ok(b.projectiles.size() == 1 and b.projectiles[0].vel.x > 0 and b.projectiles[0].vel.y < 0, "Ziehen, Seite " + side)
+		b.free()
+	# Sturmflut
+	b = battle({"mode": "sturmflut", "env": "packeis", "difficulty": "ruhig"})
+	run(b, 60)
+	ok(b.ai.wave == 3 and not b.won, "Sturmflut-Wellen: %d" % b.ai.wave)
+	b.free()
+	b = battle({"mode": "sturmflut", "env": "packeis", "difficulty": "ruhig"})
+	b.forts[0].hp = b.forts[0].max_hp * 0.4
+	b.ai.next_t = 1e9
+	b.spawn_unit("schwert", 1).position.x = 280
+	run(b, 5)
+	ok(not b.units[0].carrying and b.forts[0].hp < b.forts[0].max_hp * 0.4, "Kein Laternenraub in der Sturmflut")
+	b.free()
+	# Fortschritt und Speichern
+	var out := ProgressionManager.book({"mode": "feldzug", "level": "l01", "difficulty": "ruhig", "won": true, "hp_share": 0.9, "damage_share": 1.0, "wave": 0})
+	ok(out["stars"] == 3 and out["amber"] == 60, "Belohnung")
+	ok(ProgressionManager.is_unlocked(1) and "axt" in ProgressionManager.unlocked_units(), "Freischaltung")
+	ok(ProgressionManager.buy("bolzen") and ProgressionManager.upgrade_level("bolzen") == 1, "Kauf")
+	ok(not ProgressionManager.buy("donnerfass"), "Kein Kauf ohne Bernstein")
+	SaveManager.load_game()
+	ok(int(SaveManager.data["amber"]) == 25 and ProgressionManager.stars("l01") == 3, "Speichern und Laden")
+
+## Ein mittelmäßiger Testspieler spielt den Feldzug der Reihe nach durch.
+func balance(difficulty: String) -> void:
+	for i in GameData.levels.size():
+		var l: Dictionary = GameData.levels[i]
+		var line := "%s %-20s" % [l["id"], l["name"]]
+		for attempt in 4:
+			var b := battle({"mode": "feldzug", "level": l["id"], "difficulty": difficulty})
+			b.rng.seed = 100 * i + attempt
+			var think := 0.0
+			while not b.over and b.elapsed < 600:
+				b.step(1.0 / 30.0)
+				think -= 1.0 / 30.0
+				if think <= 0.0:
+					think = 0.45
+					bot(b)
+			var share: float = b.forts[0].hp / b.forts[0].max_hp
+			line += " | %s %3ds %3d%%" % [("Sieg" if b.won else "Verl") + ("*" if b.win_reason.contains("Laterne") else " "), b.elapsed, share * 100]
+			var won := b.won
+			ProgressionManager.book({"mode": "feldzug", "level": l["id"], "difficulty": difficulty, "won": won, "hp_share": share, "damage_share": 1.0 - b.forts[1].hp / b.forts[1].max_hp, "wave": 0})
+			b.free()
+			for id: String in ["mauern", "bolzen", "winde", "harpune", "schwert", "kasse", "axt", "reiter", "muehlstein", "donnerfass", "glutampel", "bogen"]:
+				ProgressionManager.buy(id)
+			if won:
+				break
+		print(line)
+		SaveManager.data["stars"][l["id"]] = maxi(1, ProgressionManager.stars(l["id"]))
+
+func bot(b: BattleManager) -> void:
+	var foe := b.most_advanced(1)
+	var order := ["donnerfass", "muehlstein", "harpune", "glutampel", "faecher", "bolzen"] if b.economy.taler > 130 else ["harpune", "faecher", "bolzen"]
+	for w: String in order:
+		if w in b.weapons and b.is_ready(w):
+			b.selected = w
+			var goal: Vector2 = b.forts[1].position + Vector2(-20, -70)
+			if foe and (foe.position.x < 720 or w in ["faecher", "glutampel"]):
+				goal = foe.center() + Vector2(foe.dir * float(foe.d["speed"]) * (0.9 if foe.moving else 0.0), 0)
+			goal += Vector2(b.rng.randfn(0, 26), b.rng.randfn(0, 14))
+			b.fire(Ballistics.aim(b.forts[0].launcher_pos(), goal, b.wind))
+			break
+	if b.forts[0].hp < b.forts[0].max_hp * 0.6 and "maurer" in b.weapons and b.is_ready("maurer"):
+		b.use_card("maurer")
+	var u: String = b.roster[b.rng.randi() % b.roster.size()]
+	if b.is_ready(u) and b.economy.taler > b.cost_of(u) + 15:
+		b.use_card(u)

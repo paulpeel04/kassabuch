@@ -9,5 +9,6 @@
   "sturmglocke": {"name": "Sturmglocke", "text": "Ruft sofort die Flut für acht Sekunden.", "kind": "bell", "ability": true, "duration": 8.0, "cooldown": 38.0, "cost": 55},
   "maurer": {"name": "Maurer", "text": "Bessert die Festung um 18 % aus.", "kind": "repair", "ability": true, "heal": 0.18, "duration": 6.0, "cooldown": 30.0, "cost": 80},
   "_pfeil": {"name": "Pfeil", "kind": "dart", "hidden": true, "damage": 11, "castle": 5, "cooldown": 1, "cost": 0, "radius": 4},
+  "_brocken": {"name": "Brocken", "kind": "keg", "hidden": true, "damage": 26, "castle": 24, "blast": 40, "cooldown": 1, "cost": 0, "radius": 9},
   "_tonbombe": {"name": "Tonbombe", "kind": "keg", "hidden": true, "damage": 16, "castle": 11, "blast": 42, "cooldown": 1, "cost": 0, "radius": 8}
 }

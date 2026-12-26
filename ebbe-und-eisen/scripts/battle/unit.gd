@@ -4,6 +4,8 @@ extends Node2D
 
 const WADE_FACTOR := 0.32
 const AIR_RANGE := 330.0
+## Zeichengröße; die Trefferfläche wächst mit.
+const SIZE := 1.35
 
 var battle: Node
 var id := ""
@@ -25,6 +27,7 @@ var dead_t := 0.0
 var moving := false
 var fly_y := 0.0
 var flash := 0.0
+var carrying := false
 
 
 func setup(b: Node, unit_id: String, t: int, hp_mul: float, dmg_mul: float) -> void:
@@ -37,7 +40,7 @@ func setup(b: Node, unit_id: String, t: int, hp_mul: float, dmg_mul: float) -> v
 	damage = float(d["damage"]) * dmg_mul
 	castle_damage = float(d["castle"]) * dmg_mul
 	dir = 1.0 if team == 0 else -1.0
-	scale.x = dir
+	scale = Vector2(dir * SIZE, SIZE)
 	lane = battle.rng.randf_range(-4.0, 9.0)
 	walk_t = battle.rng.randf() * TAU
 	attack_t = float(d["interval"]) * 0.4
@@ -64,8 +67,8 @@ func _place() -> void:
 func hitbox() -> Rect2:
 	var s: Array = d["size"]
 	if d.get("flying", false):
-		return Rect2(position.x - s[0] * 0.5, position.y - s[1] * 0.62, s[0], s[1])
-	return Rect2(position.x - s[0] * 0.5, position.y - s[1], s[0], s[1])
+		return Rect2(position.x - s[0] * SIZE * 0.5, position.y - s[1] * SIZE * 0.62, s[0] * SIZE, s[1] * SIZE)
+	return Rect2(position.x - s[0] * SIZE * 0.5, position.y - s[1] * SIZE, s[0] * SIZE, s[1] * SIZE)
 
 
 func center() -> Vector2:
@@ -111,19 +114,24 @@ func step(dt: float) -> void:
 
 
 func _step_ground(dt: float) -> void:
+	if carrying:
+		_carry_home(dt)
+		return
 	var target: Unit = battle.nearest_enemy(self, AIR_RANGE)
 	var reach := float(d["range"])
 	if target != null:
-		var gap := absf(target.position.x - position.x) - (float(target.d["size"][0]) * 0.3)
+		var gap := absf(target.position.x - position.x) - (float(target.d["size"][0]) * SIZE * 0.3)
 		if gap <= (AIR_RANGE if target.is_flying() else reach):
 			_attack_unit(target)
 			return
 	var fort: Fortress = battle.enemy_fort(team)
 	if fort != null and (fort.front_x() - position.x) * dir <= reach:
+		if d.get("thief", false) and battle.try_steal(self):
+			return
 		if attack_t <= 0.0:
 			_strike()
 			if d.get("ranged", false):
-				battle.shoot_arrow(self, Vector2(fort.position.x + 40.0 * fort.scale.x, fort.position.y - 80.0), castle_damage)
+				battle.shoot_arrow(self, Vector2(fort.position.x + 40.0 * fort.scale.x, fort.position.y - 80.0), damage, castle_damage)
 			else:
 				var at := Vector2(fort.front_x(), position.y - 24.0)
 				fort.hit(castle_damage, at)
@@ -131,10 +139,23 @@ func _step_ground(dt: float) -> void:
 				battle.sound("mauer", 0.6)
 		return
 	moving = true
+	position.x += dir * _ground_speed() * dt
+
+
+func _ground_speed() -> float:
 	var speed := float(d["speed"])
 	if not d.get("stilts", false) and battle.tide.is_flooded(position.x):
 		speed *= WADE_FACTOR
-	position.x += dir * speed * dt
+	return speed
+
+
+## Mit der erbeuteten Laterne zurück zur eigenen Festung.
+func _carry_home(dt: float) -> void:
+	moving = true
+	scale.x = -dir * SIZE
+	position.x -= dir * _ground_speed() * 0.8 * dt
+	if (position.x - battle.forts[team].front_x()) * dir <= 0.0:
+		battle.lantern_home(self)
 
 
 func _attack_unit(target: Unit) -> void:
@@ -142,7 +163,7 @@ func _attack_unit(target: Unit) -> void:
 		return
 	_strike()
 	if d.get("ranged", false):
-		battle.shoot_arrow(self, target.center(), damage, target)
+		battle.shoot_arrow(self, target.center(), damage, castle_damage)
 	else:
 		target.hit(damage)
 		battle.effects.debris(target.center(), UnitArt.coat(target.team), 3, 60.0)
@@ -176,9 +197,9 @@ func _draw() -> void:
 	if dead:
 		fade = clampf(1.6 - dead_t, 0.0, 1.0)
 	self_modulate = Color(1, 1, 1, fade)
-	UnitArt.draw(self, id, team, {"walk": walk_t, "moving": moving, "swing": swing, "dead": minf(dead_t * 3.2, 1.0) if dead else 0.0, "flash": flash, "rooted": rooted > 0.0})
+	UnitArt.draw(self, id, team, {"walk": walk_t, "moving": moving, "swing": swing, "dead": minf(dead_t * 3.2, 1.0) if dead else 0.0, "flash": flash, "rooted": rooted > 0.0, "carrying": carrying})
 	if not dead and hp < max_hp:
 		var w := 30.0
 		var y := -float(d["size"][1]) - 12.0
-		draw_rect(Rect2(-w * 0.5 - 1, y - 1, w + 2, 6), Color("#12333a"))
+		draw_rect(Rect2(-w * 0.5 - 1, y - 1, w + 2, 6), Color("#1d140e"))
 		draw_rect(Rect2(-w * 0.5, y, w * hp / max_hp, 4), Color("#f0a63a") if team == 0 else Color("#e9e0cf"))

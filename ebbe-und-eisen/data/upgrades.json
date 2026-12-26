@@ -10,5 +10,5 @@
     "fernrohr": {"name": "Fernrohr", "text": "Längere Zielvorschau je Stufe", "base_cost": 40, "step": 0.25}
   },
   "weapon_cost": {"bolzen": 35, "faecher": 40, "harpune": 50, "glutampel": 50, "fangnetz": 40, "muehlstein": 60, "donnerfass": 75},
-  "unit_cost": {"wattlaeufer": 35, "deichwaechter": 45, "armbruster": 45, "stelzengaenger": 50, "sturmramme": 65, "drachenreiter": 65}
+  "unit_cost": {"schwert": 35, "axt": 45, "bogen": 45, "reiter": 50, "katapult": 65, "drachenreiter": 65}
 }

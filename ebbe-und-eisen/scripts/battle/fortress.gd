@@ -83,7 +83,7 @@ func start_repair(share: float, duration: float) -> void:
 
 
 func stone_color() -> Color:
-	return Color("#c98b5e") if team == 0 else Color("#4b4560")
+	return Color("#9c917c") if team == 0 else Color("#5a5562")
 
 
 func step(dt: float) -> void:
