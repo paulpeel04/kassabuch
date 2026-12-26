@@ -1,6 +1,7 @@
 extends Node
 ## Bilder für die Qualitätskontrolle einer Truppe im laufenden Spiel:
 ## godot --fixed-fps 60 --path . res://tests/kontrolle.tscn -- <ordner> <truppe>
+## Mit „schlacht“ statt einer Truppe: echtes Gefecht. Käufe laufen über die Knopffunktion, Rot spielt der Computer.
 ## Braucht --fixed-fps 60; gezeichnet wird nur kurz vor jedem Bild.
 var dir := ""
 
@@ -12,6 +13,9 @@ func _ready() -> void:
 	SaveManager.data["settings"]["sfx"] = 0.0
 	dir = OS.get_cmdline_user_args()[0]
 	var id: String = OS.get_cmdline_user_args()[1]
+	if id == "schlacht":
+		await _schlacht()
+		return
 	# Normale Spielszene: je zwei Kämpfer auf dem Weg
 	var b := _battle()
 	for t in 2:
@@ -55,6 +59,31 @@ func _ready() -> void:
 		if n >= 0:
 			if n % 5 == 0 and n < 120: await _shot("ablauf_%02d" % (n / 5))
 			n += 1
+	get_tree().quit()
+
+func _schlacht() -> void:
+	var b := _battle()
+	b.economy.taler = 220
+	var turn := 0
+	var last := -999
+	var shots := 0
+	for k in 60 * 150:
+		var want: String = ["schwert", "katapult", "axt", "bogen", "reiter"][turn % 5]
+		if b.is_ready(want):
+			b.use_card(want)
+			turn += 1
+		b.step(1.0 / 60.0)
+		if b.over: break
+		var kinds := [{}, {}]
+		for u: Unit in b.units:
+			if not u.dead: kinds[u.team][u.id] = int(kinds[u.team].get(u.id, 0)) + 1
+		var score: int = kinds[0].size() + kinds[1].size()
+		if score >= 9 and k - last > 75 and shots < 14:
+			print("Schlacht %02d bei %.1f s: Blau %s, Rot %s" % [shots, k / 60.0, kinds[0], kinds[1]])
+			await _shot("schlacht_%02d" % shots)
+			last = k
+			shots += 1
+	print("Schlacht Ende: Burgen %d / %d" % [b.forts[0].hp, b.forts[1].hp])
 	get_tree().quit()
 
 func _battle() -> BattleManager:

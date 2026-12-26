@@ -3,10 +3,10 @@ python bogen.py <bilderordner> <figur> <anzahl> <zielordner> <figuren.json> [bil
 import sys, os, json
 from PIL import Image
 src, kind, n, out, js = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4], sys.argv[5]; px = float(sys.argv[6]) if len(sys.argv) > 6 else 105
-FUSS = (2.5 * px, 3.65 * px) if kind == "reiter" else (2.1 * px, 2.85 * px); PAD = 3          # Fußpunkt im Kamerabild der Figuren
+FUSS = tuple(m * px for m in {"reiter": (2.5, 3.65), "katapult": (2.4, 3.10)}.get(kind, (2.1, 2.85))); PAD = 3          # Fußpunkt im Kamerabild der Figuren
 data = json.load(open(js)) if os.path.exists(js) else {}; cut = 0
 for t in (0, 1):
-    for v in (0, 1, 2):
+    for v in ((0,) if kind == "katapult" else (0, 1, 2)):
         ims = []
         for i in range(n):
             im = Image.open(f"{src}/{kind}_{t}_{v}_{i:02d}.png").convert("RGBA"); b = im.getchannel("A").point(lambda a: 255 if a > 6 else 0).getbbox()

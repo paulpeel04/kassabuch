@@ -140,10 +140,16 @@ const READY := {"schwert": 0.34, "bogen": 0.53, "axt": 0.5, "reiter": 0.45}
 const LOOKS := 3
 ## Bogenhand im Bild des Loslassens, in Spieleinheiten ab dem Fußpunkt
 const BOW_HAND := Vector2(24, -53)
+## Höhe der Lebensanzeige, wo das Bild höher ist als die Trefferfläche
+const TOP := {"reiter": 84.0, "katapult": 92.0}
+## Schale des Katapults im Bild des Anschlags
+const BOWL := Vector2(2, -86)
 ## Gleicht Schrittlänge der Bilder (35,0) und Weg im Spiel (32,7 je Schrittfolge) ab: Füße rutschen nicht.
 const STRIDE := {"reiter": 0.473}
-## Der Reiter ist wegen seiner Größe mit 90 statt 105 Bildpunkten je Meter gerendert.
-const ZOOM := {"reiter": 105.0 / 90.0}
+## Weg je Bilderfolge der Katapulträder (Vierteldrehung)
+const WHEEL := 23.9
+## Reiter und Katapult sind wegen ihrer Größe mit 90 statt 105 Bildpunkten je Meter gerendert.
+const ZOOM := {"reiter": 105.0 / 90.0, "katapult": 105.0 / 90.0}
 static var _frames := {}
 static var _sharp: ShaderMaterial
 
@@ -186,7 +192,7 @@ static func _load() -> void:
 ## Truppen, deren Bilder vorliegen, in Knopfreihenfolge
 static func units() -> Array:
 	_load()
-	return UNITS.filter(func(id: String) -> bool: return not ANIM.has(id) or _frames.has(id + "_0_0"))
+	return UNITS.filter(func(id: String) -> bool: return _frames.has(id + "_0_0"))
 
 ## Ein Bild aus dem dicht gepackten Bogen: [x, y, Breite, Höhe, Abstand zum Fußpunkt x, y]
 static func draw_fighter(ci: CanvasItem, id: String, team: int, look: int, i: int, k: float, jolt := 0.0) -> void:
@@ -199,9 +205,9 @@ static func draw_fighter(ci: CanvasItem, id: String, team: int, look: int, i: in
 
 static func draw_unit(ci: CanvasItem, u: Unit) -> void:
 	var k := 1.0 / Unit.SIZE
-	shadow(ci, 46.0 if u.id == "katapult" else 34.0 if u.id == "reiter" else 17.0)
+	shadow(ci, 52.0 if u.id == "katapult" else 34.0 if u.id == "reiter" else 17.0)
 	if u.id == "katapult":
-		draw_catapult(ci, u.team, u.walk_t, float(u.d["interval"]) - u.attack_t, k, u.dead_t if u.dead else 0.0)
+		draw_catapult(ci, u, 0.345 * ZOOM[u.id] * k)
 	elif ANIM.has(u.id):
 		# Treffer mitten im Angriff: kurzer Rückstoß statt eines Bildsprungs
 		var jolt := sin(PI * u.hurt_t / Unit.HURT_TIME) if u.engaged and not u.dead else 0.0
@@ -215,23 +221,27 @@ static func shadow(ci: CanvasItem, r: float) -> void:
 	ci.draw_texture_rect(tex("rauch"), Rect2(-r * 1.3, -r * 1.3, r * 2.6, r * 2.6), false, Color(0, 0, 0, 0.62))
 	ci.draw_set_transform(Vector2.ZERO)
 
-## Katapult aus Rädern, Arm und Gestell. since = Sekunden seit dem Schuss.
-static func draw_catapult(ci: CanvasItem, team: int, walk: float, since: float, k: float, dead := 0.0) -> void:
-	var s := 0.235 * k
-	var u := 60.0 * s
-	var fall := minf(1.0, dead * 2.2)
-	var base := Vector2(0, fall * 7.0 * k)
-	for x: float in [-1.95, 2.05]:
-		put(ci, "katapult_rad", base + Vector2(x * u + 5 * k, -0.93 * u - 3.0 * k), Vector2(66, 66), s * 0.94, walk * 0.9, Color(0.55, 0.55, 0.58))
-	var fire := 1.22 * (minf(1.0, since / 0.07) if since < 0.07 else clampf(1.0 - (since - 0.35) / 1.1, 0.0, 1.0)) if since >= 0.0 else 0.0
-	put(ci, "katapult_arm_%d" % (1 if fire < 0.05 and dead == 0.0 else 0), base + Vector2(0.2 * u, -1.55 * u), Vector2(5.2, 1.6) * 60.0, s, -0.10 + fire + fall * 0.3)
-	put(ci, "katapult_gestell", base, Vector2(300, 330), s, fall * 0.07)
-	for x: float in [-2.0, 2.0]:
-		put(ci, "katapult_rad", base + Vector2(x * u + (x * 9.0 * fall), -0.90 * u + 1.5 * k), Vector2(66, 66), s, walk * 0.9 + fall * x)
-	flag(ci, base + Vector2(0.62 * u, -4.1 * u), walk * 0.35, COAT[team], 0.42 * k)
-	if dead > 0.0:
-		for j in 6:
-			puff(ci, base + Vector2(-30 + j * 11, -10 - dead * 14.0) * k, (12 + dead * 16) * k, j, Color(0.3, 0.27, 0.24, 0.5 * maxf(0.0, 1.0 - dead)))
+## Katapult: Gestell mit Arm und die Räder als eigene Ebene, damit es auch während des Spannens rollen kann.
+static func draw_catapult(ci: CanvasItem, u: Unit, k: float) -> void:
+	var jolt := sin(PI * u.hurt_t / Unit.HURT_TIME) * 0.5 if not u.dead else 0.0
+	draw_fighter(ci, "katapult", u.team, 0, catapult_frame(u), k, jolt)
+	if not u.dead:
+		draw_fighter(ci, "katapult", u.team, 0, 52 + int(fposmod(u.position.x * u.dir / WHEEL, 1.0) * 16.0), k, jolt)
+
+## 0–9 geladen, 10–13 Arm schnellt hoch, 14–17 Anschlag, 18–31 Spannen, 32–37 Stein rollt in die Schale, 38–51 Zerstörung
+static func catapult_frame(u: Unit) -> int:
+	if u.dead:
+		return 38 + mini(13, int(u.dead_t / 0.85 * 14.0))
+	var since := float(u.d["interval"]) - u.attack_t
+	if since < 0.32:
+		return 14 + int(since / 0.0801)
+	if since < 1.9:
+		return 18 + int((since - 0.32) / 1.5801 * 14.0)
+	if since < 2.4:
+		return 32 + int((since - 1.9) / 0.5001 * 6.0)
+	if not u.moving and u.attack_t > 0.0 and u.attack_t < 0.12:
+		return 10 + int((1.0 - u.attack_t / 0.12) * 3.99)
+	return int(fposmod(u.walk_t * 0.5, 1.0) * 10.0)
 
 # --- Geschosse -------------------------------------------------------------
 

@@ -188,7 +188,7 @@ class Bars extends Node2D:
 		hurt.sort_custom(func(a: Unit, b: Unit) -> bool: return a.lane > b.lane if not is_equal_approx(a.lane, b.lane) else a.position.x * a.dir > b.position.x * b.dir)
 		var out := []
 		for u: Unit in hurt:
-			var r := Rect2(u.position.x - W * 0.5, Tide.ground_y(u.position.x) - float(u.d["size"][1]) * Unit.SIZE - 17.0 if not u.is_flying() else u.position.y - 60.0, W, H)
+			var r := Rect2(u.position.x - W * 0.5, Tide.ground_y(u.position.x) - HdArt.TOP.get(u.id, float(u.d["size"][1])) * Unit.SIZE - 17.0 if not u.is_flying() else u.position.y - 60.0, W, H)
 			var free := false
 			while not free:
 				free = true

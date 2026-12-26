@@ -365,8 +365,8 @@ func _shot(id: String, team: int, from: Vector2, v: Vector2, mul: float) -> Proj
 
 
 func shoot_arrow(u: Unit, goal: Vector2, dmg: float, castle: float) -> void:
-	# In der gerenderten Grafik genau aus der Bogenhand des gelösten Schusses
-	var from := u.position + (HdArt.BOW_HAND * Vector2(u.dir, 1) if hd else Vector2(8.0 * u.dir, -42))
+	# In der gerenderten Grafik genau aus der Bogenhand oder der Katapultschale
+	var from := u.position + ((HdArt.BOWL if u.id == "katapult" else HdArt.BOW_HAND) * Vector2(u.dir, 1) if hd else Vector2(8.0 * u.dir, -42))
 	goal.x += rng.randf_range(-8, 8)
 	var v := Ballistics.aim(from, goal, wind)
 	if v == Vector2.ZERO:

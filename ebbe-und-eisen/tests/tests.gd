@@ -310,6 +310,63 @@ func logic() -> void:
 		var n := range(r[0], r[0] + r[1]).filter(func(f: int) -> bool: return seen.has(f)).size()
 		ok(n >= ceili(r[1] * 0.5), "Bilderfolge Bogen %s: %d von %d" % [part, n, r[1]])
 	b.free()
+	# Katapult: Stein löst sich beim Anschlag des Arms aus der Schale, alle Bilder kommen vor
+	b = battle({"mode": "frei", "env": "rotfels", "difficulty": "ruhig"})
+	a = b.spawn_unit("katapult", 0)
+	e = b.spawn_unit("katapult", 1)
+	a.position.x = 420.0
+	e.position.x = 860.0
+	seen = {}
+	known = {}
+	arrows = 0
+	off = 0
+	for k in 3000:
+		b.step(1.0 / 60.0)
+		for u: Unit in [a, e]:
+			if is_instance_valid(u):
+				seen[HdArt.catapult_frame(u)] = true
+		for p in b.projectiles:
+			if p.id == "_brocken" and not known.has(p):
+				known[p] = true
+				var from: Unit = a if p.team == 0 else e
+				arrows += 1
+				if HdArt.catapult_frame(from) != 14 or p.position.distance_to(from.position + HdArt.BOWL * Vector2(from.dir, 1)) > 14.0:
+					off += 1
+	print("Messung Katapult: %d Steine, %d daneben" % [arrows, off])
+	ok(arrows >= 4 and off == 0, "Stein im richtigen Bild: %d, falsch %d" % [arrows, off])
+	for r: Array in [["Stand", 0, 10], ["Schuss", 10, 8], ["Spannen", 18, 14], ["Laden", 32, 6], ["Zerstörung", 38, 14]]:
+		var n := range(r[1], r[1] + r[2]).filter(func(f: int) -> bool: return seen.has(f)).size()
+		ok(n >= ceili(r[2] * 0.6), "Bilderfolge Katapult %s: %d von %d" % [r[0], n, r[2]])
+	b.free()
+	# Alle fünf Truppen zugleich: jede greift an und trifft, Lebensanzeigen überdecken sich nicht
+	b = battle({"mode": "frei", "env": "rotfels", "difficulty": "ruhig"})
+	var hits5 := {}
+	var bars5 := HdHud.Bars.new()
+	bars5.battle = b
+	var clash5 := 0
+	var most5 := 0
+	for k in 2400:
+		if k % 600 == 0:
+			for t in 2:
+				var x := 60.0
+				for id: String in ["schwert", "axt", "reiter", "bogen", "katapult"]:
+					b.spawn_unit(id, t).position.x = 640.0 + x * (-1 if t == 0 else 1)
+					x += 60.0
+		b.step(1.0 / 60.0)
+		most5 = maxi(most5, b.units.filter(func(u: Unit) -> bool: return not u.dead).size())
+		for u: Unit in b.units:
+			if not u.dead and is_equal_approx(u.attack_t, float(u.d["interval"])):
+				hits5[u.id] = int(hits5.get(u.id, 0)) + 1
+		var all := bars5.arrange()
+		for i in all.size():
+			for j in i:
+				if (all[i][1] as Rect2).intersects(all[j][1]):
+					clash5 += 1
+	print("Messung alle fünf: Angriffe %s, höchstens %d zugleich, Balken überdeckt %d" % [hits5, most5, clash5])
+	ok(hits5.size() == 5 and hits5.values().min() >= 3, "Alle fünf Truppen greifen an: %s" % hits5)
+	ok(clash5 == 0, "Lebensanzeigen überdeckt: %d" % clash5)
+	bars5.free()
+	b.free()
 	# Fortschritt und Speichern
 	var out := ProgressionManager.book({"mode": "feldzug", "level": "l01", "difficulty": "ruhig", "won": true, "hp_share": 0.9, "damage_share": 1.0, "wave": 0})
 	ok(out["stars"] == 3 and out["amber"] == 60, "Belohnung")

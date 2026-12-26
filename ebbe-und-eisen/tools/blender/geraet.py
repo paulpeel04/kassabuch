@@ -1,4 +1,4 @@
-"""Belagerungsgerät und Knöpfe in Einzelteilen. Aufruf: python geraet.py <katapult|balliste|knopf|geschosse> <zielordner>"""
+"""Belagerungsgerät und Knöpfe in Einzelteilen. Aufruf: python geraet.py <balliste|knopf|geschosse> <zielordner>"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import *
 what, out = sys.argv[1], sys.argv[2]
@@ -29,39 +29,6 @@ def bolt(a, b, m, th=.09, head=.26, fl=True):
         fe = plain("feder", (0.42, 0.39, 0.33), .85, 0, .6, 14); R = d.to_track_quat("X", "Z").to_matrix(); g = Kit("federn", fe, 0)
         for s in (-1, 0, 1): g.box(a + d * .42, (.72, .02, .34), R @ Matrix.Rotation(s * 1.0, 3, "X"), .02)
         g.build()
-
-if what == "katapult":
-    # Gestell (Ursprung: Bodenmitte; vorn = +x). Drehpunkt des Arms bei (0.2, 1.55)
-    start(); m = mats(); k = Kit("rahmen", m["w"], .045)
-    for y in (-1.15, 1.15):
-        k.box((0, y, .95), (6.2, .34, .46)); k.beam((-.9, y, 1.1), (.5, y, 3.75), .32); k.beam((2.3, y, 1.1), (.75, y, 3.75), .32); k.box((.62, y, 3.8), (.95, .4, .42))
-        k.beam((-2.7, y, 1.05), (-1.0, y, 1.9), .2)
-    for x in (-2.8, -1.3, 1.6, 2.85): k.box((x, 0, .95), (.34, 2.6, .34))
-    k.box((.62, 0, 3.78), (.62, 2.5, .6)); k.build()
-    p = Kit("polster", m["l"], .12); p.box((.36, 0, 3.72), (.42, 1.6, .85)); p.build()
-    e = Kit("beschlag", m["i"], .02)
-    for y in (-1.15, 1.15):
-        for x in (-2.8, -1.3, 1.6, 2.85): e.box((x, y - .02, .95), (.42, .42, .16))
-        e.box((.62, y, 3.8), (.24, .46, .5)); e.box((.2, y - .19, 1.55), (.75, .1, .75))
-    for x in (-3.0, 2.95): e.box((x, -1.33, .95), (.12, .06, .5))
-    e.build()
-    for y in (-1.38, 1.38): ring((.2, y, 1.55), .30, .10, .12, m["r"]); ring((.2, y - .1, 1.55), .30, .05, .06, m["b"])
-    r = Kit("buendel", m["r"], .03)
-    for i in range(7): a = i * math.tau / 7; r.beam((.2 + .17 * math.cos(a), -1.3, 1.55 + .17 * math.sin(a)), (.2 + .17 * math.cos(a), 1.3, 1.55 + .17 * math.sin(a)), .15)
-    r.build(); disc((-2.55, 0, 1.45), .32, 2.0, m["w2"]); ring((-2.55, -1.05, 1.45), .30, .05, .05, m["i"])
-    w = Kit("winde", m["w2"], .02)
-    for a in range(4): t = a * math.pi / 2 + .5; w.beam((-2.55, -1.45, 1.45), (-2.55 + .72 * math.cos(t), -1.45, 1.45 + .72 * math.sin(t)), .1)
-    w.build()
-    camera(-5, 5, -.5, 5.5, 60, 10); render(f"{out}/katapult_gestell.png")
-    start(); m = mats(); ring((0, 0, 0), .80, .13, .17, m["w"]); ring((0, 0, 0), .93, .045, .19, m["i"]); disc((0, -.02, 0), .24, .5, m["w2"]); ring((0, -.25, 0), .20, .045, .05, m["i"]); k = Kit("speichen", m["w2"], .03)
-    for i in range(8): a = i * math.tau / 8; k.beam((.18 * math.cos(a), 0, .18 * math.sin(a)), (.78 * math.cos(a), 0, .78 * math.sin(a)), .13)
-    k.build(); camera(-1.1, 1.1, -1.1, 1.1, 60, 10); render(f"{out}/katapult_rad.png")
-    for full in (1, 0):   # Arm zeigt nach -x, Drehpunkt im Ursprung
-        start(); m = mats(); k = Kit("arm", m["w2"], .04); k.beam((.35, 0, 0), (-4.0, 0, 0), .34, .3); k.build(); e = Kit("ringe", m["r"], .02)
-        for x in (-.9, -1.1, -2.2, -2.36, -3.3): e.box((x, 0, 0), (.12, .4, .43))
-        e.build(); bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=28, v_segments=14, radius=.62); bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > .12], context="VERTS"); me = bpy.data.meshes.new("s"); bm.to_mesh(me); me.materials.append(m["i"]); o = link(bpy.data.objects.new("schale", me)); o.location = (-4.25, 0, .42); o.modifiers.new("d", "SOLIDIFY").thickness = .08
-        if full: v, f = [], []; boulder(v, f, (-4.25, 0, .72), .52, random.Random(2), .95, 4, .25); mesh("last", v, f, m["s"])
-        camera(-5.2, .8, -.8, 1.6, 60, 6); render(f"{out}/katapult_arm_{full}.png")
 
 if what == "balliste":
     start(); m = mats(); k = Kit("fuss", m["w"], .04)
