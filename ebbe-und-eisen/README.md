@@ -62,6 +62,7 @@ Name, Welt, Figuren, Gefechte, Klänge und Musik sind eigens für dieses Spiel e
 Im Hauptmenü „Neue Grafik testen“. Die Umgebung `rotfels` in `data/environments.json` hat `"hd": true`; alle anderen Gefechte zeigen noch den alten Zeichenstil.
 
 - Bilder: `assets/hd/`, jedes Element ist eine eigene Datei (Burg je Seite und Schadenszustand, Klippe, Brücke, Berge, Himmel, Wolke, Truppenbögen, Geschosse, Knopfringe). Eine Datei gleicher Größe ersetzen genügt zum Austauschen.
+- **Aktueller Stand:** Truppen `tools/figuren_paket.py`, Hintergrund, Burgen, Balliste und Knöpfe `tools/szene_paket.py assets/hd`, Werkstatt `tools/werkstatt.py assets/hd`; Vorlagen in `tools/vorlagen/paket`. Braucht numpy, opencv und pillow. Die folgenden Blender-Skripte gehören zur vorigen Fassung, aus ihr stammen noch Geschosse, Holzgerüst, Ruine und Wasser.
 - Erzeugung: `tools/blender/` (Python-Modul `bpy`): `burg.py`, `landschaft.py`, `himmel.py`, `geraet.py`, `krieger.py`, `pferd.py`, `katapult.py`; `bogen.py` packt Truppenbilder, `packen.py` übernimmt Geräte. Die Knopfleiste zeichnet `tools/knoepfe.py`, die Deckung von Burgbild und Trefferfläche misst `tools/burg_messen.py`.
 - Darstellung: `scripts/art/hd_art.gd`, `scripts/art/hd_backdrop.gd`, `scripts/battle/hd_hud.gd`.
 - Vergleichsbilder: `godot --fixed-fps 60 --path . res://tests/szene.tscn -- <ordner>`

@@ -9,11 +9,13 @@ Stand: 26. Dezember 2026. ✅ fertig · 🟡 teilweise · ⬜ offen
 | Truppe | Stand | Aussehen je Seite | Bilder je Aussehen | Animationen |
 | --- | --- | --- | --- | --- |
 | Katapult | ✅ | 1 | 68 | Fahren (Räder eigene Ebene), Schuss, Spannen, Laden, Zerstörung |
-| Bogenschütze | ✅ | 3 | 70 | Stehen, Gehen, Schuss, Treffer, Tod |
-| Reiter | ✅ | 3 | 62 | Stehen, Galopp, Lanzenstoß, Treffer, Sturz |
-| Axtkämpfer | ✅ | 3 | 66 | Stehen, Gehen, Hieb, Treffer, Tod |
-| Schwertkämpfer | ✅ | 3 | 62 | Stehen, Gehen, Hieb, Treffer, Tod |
+| Bogenschütze | ✅ | 1 | 70 | Stehen, Gehen, Schuss, Treffer, Tod |
+| Reiter | ✅ | 1 | 62 | Stehen, Galopp, Lanzenstoß, Treffer, Sturz |
+| Axtkämpfer | ✅ | 1 | 66 | Stehen, Gehen, Hieb, Treffer, Tod |
+| Schwertkämpfer | ✅ | 1 | 62 | Stehen, Gehen, Hieb, Treffer, Tod |
 | Drachenreiter | 🟡 | – | – | vollständig spielbar, aber nur im alten Zeichenstil; in Rotfels nicht wählbar |
+
+Bilder seit dem 26. Dezember aus dem Grafikpaket des Auftraggebers (`tools/vorlagen/paket`). Die Standbilder werden als Gliederpuppe bewegt (`tools/puppe.py`, `tools/figuren_paket.py`), der Bogenschütze nutzt die mitgelieferten Bewegungsbilder. Blau ist aus Rot neu eingefärbt, weil die blauen Vorlagen Gesichter und Holz mitgefärbt hatten. Je Seite gibt es nur noch ein Aussehen statt drei.
 
 Noch nicht vorhanden: ⬜ Heißluftballon, ⬜ Luftschiff, ⬜ rollende Armbrust mit Schütze.
 
@@ -55,7 +57,7 @@ Der Computergegner benutzt weiter nur Bolzen, Federfächer und Glutampel. Fangne
 | Feuerspur am Brandpfeil | ✅ |
 | Feuerspuren an weiteren Geschossen | ⬜ |
 | Brücke, Felsen, Berge, stehender Himmel, stilles Wasser | ✅ |
-| Hängende Banner | ⬜ |
+| Hängende Banner | ✅ (an den Burgen und an der Brücke) |
 | Lebensanzeigen ohne Überdeckung | ✅ |
 | Weitere Landschaften in neuer Grafik | ⬜ (sechs im alten Stil) |
 
@@ -115,7 +117,8 @@ Dabei gefunden und behoben: Einsturz lag vor der Klippe, Truppen schwebten hinte
 
 | Element | Stand |
 | --- | --- |
-| Menüs und Werkstatt | 🟡 spielbar, noch im alten Stil |
+| Werkstatt | ✅ neue Holztafel, alle Verbesserungen auf einen Blick; Preise und Wirkungen unverändert |
+| Übrige Menüs | 🟡 spielbar, noch im alten Stil |
 | Klänge und Musik | 🟡 vorhanden, noch nicht auf die neuen Animationen abgestimmt |
 | Browserfassung | ✅ gebaut und mit Berührungssteuerung im Prüfrechner gespielt |
 | Windows-Fassung | 🟡 gebaut, noch nie auf einem Windows-Rechner gestartet |
@@ -142,6 +145,16 @@ Anlass: Auf dem Laptop des Auftraggebers ruckelte das Spiel stark, und das Katap
 ### Offene Entscheidung: Katapult
 
 Das Katapult fährt allein 26 Sekunden und hält erst kurz hinter der Brückenmitte (Reichweite 360). Kommen ihm Gegner entgegen, hält es früher und schießt. Bei niedriger Bildrate lief das Spiel in Zeitlupe, dann dauerte es entsprechend länger. Eine größere Reichweite wäre eine Regeländerung und ist nicht umgesetzt.
+
+### Herkunft der Grafiken
+
+| Quelle | Verwendung |
+| --- | --- |
+| Erstes Paket, `assets/units`, `animations`, `ui`, `background`, `ballista` (Rekonstruktionen des Auftraggebers) | eingebaut |
+| Erstes Paket, `assets/upgrade` (aus einem Screenshot des Originals geschnitten), Schwertkämpfer-Kandidaten aus Screenshots, `original_references` | nicht eingebaut; die Werkstatt ist eigene Zeichnung in gleicher Aufteilung (`tools/werkstatt.py`) |
+| Zweites Paket „Ressourcenpaket“ (unveränderte Dateien der App von Brisk Mobile: Bilder, Klänge, Schriften, Texte) | nicht eingebaut und nicht im Projekt gespeichert |
+
+Hintergrund, Burgen, Balliste und Knöpfe setzt `tools/szene_paket.py` zusammen. Die Burgen bestehen aus Türmen, Mauern und Bannern des Hintergrundbildes, genau auf die Trefferflächen gelegt (99,8 % gefüllt, 0 von 87.642 Schüssen durch Mauerwerk).
 
 ## 6. Reihenfolge
 
