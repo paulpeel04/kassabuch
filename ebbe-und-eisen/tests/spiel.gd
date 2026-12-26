@@ -196,8 +196,9 @@ func _waffen(ordner: String) -> void:
 
 func _ende(ordner: String) -> void:
 	DirAccess.make_dir_recursive_absolute(ordner)
-	RenderingServer.render_loop_enabled = false   # nur für die Bilder zeichnen; braucht --fixed-fps
-	for verlierer in [1, 0]:
+	var film := OS.has_feature("movie")   # mit --write-movie: Einsturz von Rotfels als Film
+	RenderingServer.render_loop_enabled = film   # sonst nur für die Bilder zeichnen; braucht --fixed-fps
+	for verlierer in ([1] if film else [1, 0]):
 		GameManager.battle_config = {"mode": "frei", "env": "rotfels", "difficulty": "ruhig"}
 		seed(4)
 		var b: BattleManager = load("res://scenes/battle/battle.tscn").instantiate()
@@ -214,6 +215,8 @@ func _ende(ordner: String) -> void:
 		for z: float in [0.1, 0.5, 1.0, 1.8, 3.0, 5.0]:
 			await _sec(z - t)
 			t = z
+			if film:
+				continue
 			RenderingServer.render_loop_enabled = true
 			for i in 4:
 				await RenderingServer.frame_post_draw
