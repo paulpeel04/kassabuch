@@ -217,8 +217,8 @@ func logic() -> void:
 	for id: String in b.weapons:
 		b.free()
 		b = battle({"mode": "frei", "env": "rotfels", "difficulty": "ruhig"})
-		b.level["weapons"] = {}
-		b.ai = null
+		b.ai.fire_t = 9999.0
+		b.ai.budget = -9999.0
 		b.wind = 0.0
 		b.economy.taler = 200.0
 		var before: float = b.economy.taler

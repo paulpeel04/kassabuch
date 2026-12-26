@@ -124,7 +124,7 @@ func _film(sd: int) -> void:
 			await _tap(card)
 			if p[0] == "kaufen":
 				bot.buys += 1
-				if b.economy.taler > before - b.cost_of(p[1]) + 12.0:
+				if b.cooldowns[p[1]] <= 0.0:
 					print("PROBLEM Kauf über den Knopf ohne Wirkung: ", p[1], " Taler ", before, " → ", b.economy.taler)
 			elif not GameData.weapons[p[1]].get("ability", false) and b.selected != p[1]:
 				print("PROBLEM Waffenknopf ohne Wirkung: ", p[1])
@@ -449,8 +449,8 @@ class Bot:
 			if u.team == 0 and not u.dead:
 				have[u.id] = int(have.get(u.id, 0)) + 1
 		var wish: Array = b.roster.duplicate()
-		if siege and b.forts.size() > 1 and b.forts[1].hp < b.forts[1].max_hp * 0.56:
-			wish.erase("schwert")
+		if siege and b.forts.size() > 1 and b.forts[1].hp < b.forts[1].max_hp * 0.80:   # Schwert, Axt und Reiter würden die Laterne rauben
+			wish = wish.filter(func(x: String) -> bool: return x in ["bogen", "katapult"])
 		wish.sort_custom(func(x: String, y: String) -> bool: return int(have.get(x, 0)) * 1000 - b.cost_of(x) < int(have.get(y, 0)) * 1000 - b.cost_of(y))
 		var foe := b.most_advanced(1)
 		var danger: bool = foe != null and absf(foe.position.x - b.forts[0].position.x) < 420.0

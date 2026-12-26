@@ -43,6 +43,11 @@ Eine echte iPhone-App ist noch nicht eingerichtet. Dafür braucht es einen Mac m
 godot --headless --path . res://tests/tests.tscn
 godot --headless --path . res://tests/tests.tscn -- balance rau
 tools/regelvergleich.sh godot   # Kampfregeln gegen die erste Fassung, jeder Rechenschritt
+godot --headless --path . res://tests/spiel.tscn -- masse 0 4   # automatischer Spieler, Teil 0 von 4
+godot --headless --path . res://tests/trefferflaechen.tscn -- 0   # Schüsse gegen das Burgbild, Bauzustand 0
+godot --fixed-fps 60 --path . res://tests/trefferflaechen.tscn -- bilder <ordner>
+godot --fixed-fps 60 --path . res://tests/spiel.tscn -- waffen <ordner>   # jede Fähigkeit im Bild; ende: Burgeinsturz
+godot --fixed-fps 30 --write-movie film.avi --path . res://tests/spiel.tscn -- film 3
 godot --path . res://tests/photos.tscn -- <zielordner>
 ```
 
@@ -55,7 +60,7 @@ Name, Welt, Figuren, Gefechte, Klänge und Musik sind eigens für dieses Spiel e
 Im Hauptmenü „Neue Grafik testen“. Die Umgebung `rotfels` in `data/environments.json` hat `"hd": true`; alle anderen Gefechte zeigen noch den alten Zeichenstil.
 
 - Bilder: `assets/hd/`, jedes Element ist eine eigene Datei (Burg je Seite und Schadenszustand, Klippe, Brücke, Berge, Himmel, Wolke, Truppenbögen, Geschosse, Knopfringe). Eine Datei gleicher Größe ersetzen genügt zum Austauschen.
-- Erzeugung: `tools/blender/` (Python-Modul `bpy`): `burg.py`, `landschaft.py`, `himmel.py`, `geraet.py`, `krieger.py`, `pferd.py`, `katapult.py`; `bogen.py` packt Truppenbilder, `packen.py` übernimmt Geräte und Knopfbilder.
+- Erzeugung: `tools/blender/` (Python-Modul `bpy`): `burg.py`, `landschaft.py`, `himmel.py`, `geraet.py`, `krieger.py`, `pferd.py`, `katapult.py`; `bogen.py` packt Truppenbilder, `packen.py` übernimmt Geräte. Die Knopfleiste zeichnet `tools/knoepfe.py`, die Deckung von Burgbild und Trefferfläche misst `tools/burg_messen.py`.
 - Darstellung: `scripts/art/hd_art.gd`, `scripts/art/hd_backdrop.gd`, `scripts/battle/hd_hud.gd`.
 - Vergleichsbilder: `godot --fixed-fps 60 --path . res://tests/szene.tscn -- <ordner>`
 - Der dritte runde Knopf oben links schaltet nur zum Testen die Schadenszustände durch.
