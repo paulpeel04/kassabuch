@@ -186,9 +186,27 @@ class Bars extends Node2D:
 	func _x(u: Unit) -> float:
 		return u.position.x + u.drawn_shift().x
 
+	## Kopf und Oberkörper einer Figur; davor darf kein Balken liegen
+	static func figure(u: Unit) -> Array:
+		if u.view == null:
+			return []
+		var at := u.position + u.drawn_shift()
+		match u.id:
+			"reiter": return [Rect2(at.x - 13.0, at.y - 90.0, 26.0, 52.0), Rect2(at.x + (16.0 if u.dir > 0.0 else -42.0), at.y - 66.0, 26.0, 30.0)]
+			"katapult": return [Rect2(at.x - 26.0, at.y - 66.0, 52.0, 40.0)]
+		return [Rect2(at.x - 10.0, at.y - 66.0, 20.0, 44.0)]
+
 	func arrange() -> Array:
 		var hurt := battle.units.filter(func(u: Unit) -> bool: return not u.dead and u.hp < u.max_hp)
-		hurt.sort_custom(func(a: Unit, b: Unit) -> bool: return _x(a) * a.dir > _x(b) * b.dir if a.view == null or b.view == null or is_equal_approx(a.view.lane, b.view.lane) else a.view.lane > b.view.lane)
+		# Fußtruppen zuerst: Ihre Balken bleiben unten, die der Reiter und Geräte rücken darüber
+		hurt.sort_custom(func(a: Unit, b: Unit) -> bool:
+			var ta := float(HdArt.TOP.get(a.id, 0.0))
+			var tb := float(HdArt.TOP.get(b.id, 0.0))
+			return ta < tb if ta != tb else _x(a) * a.dir > _x(b) * b.dir)
+		var solid := []
+		for u: Unit in battle.units:
+			if not u.dead:
+				solid.append_array(figure(u))
 		var out := []
 		for u: Unit in hurt:
 			var r := Rect2(_x(u) - W * 0.5, Tide.ground_y(_x(u)) - HdArt.TOP.get(u.id, float(u.d["size"][1])) * Unit.SIZE - 17.0 if not u.is_flying() else u.position.y - 60.0, W, H)
@@ -199,13 +217,21 @@ class Bars extends Node2D:
 					if (o[1] as Rect2).grow_individual(2, 2, 2, 1).intersects(r):
 						r.position.y = (o[1] as Rect2).position.y - STEP
 						free = false
+				for f: Rect2 in solid:
+					if f.grow(1.5).intersects(r):
+						r.position.y = f.position.y - STEP
+						free = false
 			out.append([u, r])
 		return out
 
 	func _draw() -> void:
+		var dt := get_process_delta_time() * (battle.speed if battle else 1.0)
 		for e: Array in arrange():
 			var u: Unit = e[0]
 			var r: Rect2 = e[1]
+			if u.view != null:   # gleitet auf seinen Platz, statt zu springen
+				u.view.bar_y = r.position.y if u.view.bar_y == INF or battle.manual else lerpf(u.view.bar_y, r.position.y, 1.0 - exp(-dt * 16.0))
+				r.position.y = u.view.bar_y
 			var part := r.size.x * clampf(u.hp / u.max_hp, 0.0, 1.0)
 			draw_rect(r.grow(1.0), Color(0.05, 0.04, 0.03, 0.85))
 			# Auf dem Bildschirm immer von links nach rechts gefüllt

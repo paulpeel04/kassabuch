@@ -43,13 +43,11 @@ static func state(f: Fortress) -> int:
 static func draw_body(ci: CanvasItem, f: Fortress) -> void:
 	var at := Fortress.LAUNCHER
 	put(ci, "balliste_fuss", at + Vector2(0, 1), Vector2(120, 48), 0.19)
-	# Kamera der Burgbilder: x -24..16, z -4..34 bei 25 Bildpunkten je Einheit
-	put(ci, "burg_%s_%d" % [TEAM[f.team], state(f)], Vector2.ZERO, Vector2(24 * 25, 34 * 25), 0.4)
+	# Kamera der Burgbilder: x -13..13, z -2,5..23,5 bei 32 Bildpunkten je Einheit (tools/blender/burg.py)
+	put(ci, "burg_%s_%d" % [TEAM[f.team], state(f)], Vector2.ZERO, Vector2(13.0 * 32, 23.5 * 32), 10.0 / 32.0)
 
 static func draw_live(ci: CanvasItem, f: Fortress) -> void:
-	var st := state(f)
-	var poles: Array = [[Vector2(-134, -304), Vector2(-134, -304), Vector2(66, -150)], [Vector2(-166, -278), Vector2(-82, -244), Vector2(108, -160)]][f.team]
-	flag(ci, poles[st], f.time, COAT[f.team], 1.0)
+	flag(ci, POLES[state(f)], f.time, COAT[f.team], 1.0)
 	var at := Fortress.LAUNCHER
 	var a := f.aim_angle + (sin(f.time * 30.0) * 0.06 if f.jam_time > 0.0 else 0.0)
 	var o := at - Vector2.from_angle(a) * f.recoil * 9.0
@@ -83,16 +81,18 @@ static func flag(ci: CanvasItem, pole: Vector2, time: float, col: Color, k: floa
 	ci.draw_polyline(top, col.darkened(0.12), 1.3 * k, true)
 	ci.draw_polyline(low, col.darkened(0.35), 1.3 * k, true)
 
-## Brände und Rauch an der beschädigten Burg: (Ort, Größe, ab Zustand)
+## Fahnenmast je Bauzustand: auf dem Bergfried, zuletzt auf dem First des Palas
+const POLES := [Vector2(3, -216), Vector2(3, -216), Vector2(-88, -136)]
+## Brände und Rauch an der beschädigten Burg: (Ort, Größe, ab Zustand). Beide Burgen sind gleich gebaut.
 const FIRES := [
-	[[Vector2(-78, -186), 0.9, 1], [Vector2(16, -132), 0.8, 1], [Vector2(-104, -128), 1.3, 2], [Vector2(20, -112), 1.4, 2], [Vector2(40, -18), 0.9, 2]],
-	[[Vector2(-178, -232), 0.9, 1], [Vector2(-48, -176), 0.9, 1], [Vector2(-168, -86), 1.1, 2], [Vector2(-92, -138), 1.5, 2], [Vector2(18, -20), 0.9, 2]],
+	[Vector2(-63, -110), 0.9, 1], [Vector2(-17, -140), 0.8, 1],
+	[Vector2(-62, -112), 1.4, 2], [Vector2(-79, -44), 1.0, 2], [Vector2(4, -200), 1.2, 2], [Vector2(18, -92), 0.9, 2], [Vector2(66, -48), 0.9, 2],
 ]
 
 static func draw_smoke(ci: CanvasItem, f: Fortress, wind: float) -> void:
 	var st := state(f)
-	for i in FIRES[f.team].size():
-		var e: Array = FIRES[f.team][i]
+	for i in FIRES.size():
+		var e: Array = FIRES[i]
 		if st < e[2] or (st == 2 and e[2] == 1):
 			continue
 		var n := 13
@@ -105,8 +105,8 @@ static func draw_smoke(ci: CanvasItem, f: Fortress, wind: float) -> void:
 
 static func draw_fire(ci: CanvasItem, f: Fortress) -> void:
 	var st := state(f)
-	for i in FIRES[f.team].size():
-		var e: Array = FIRES[f.team][i]
+	for i in FIRES.size():
+		var e: Array = FIRES[i]
 		if st >= e[2] and not (st == 2 and e[2] == 1):
 			flames(ci, e[0], 15.0 * e[1], f.time + i * 3.1)
 
@@ -133,6 +133,8 @@ const FOLLOW := {"schwert": 0.30, "bogen": 0.55, "axt": 0.42, "reiter": 0.38}
 ## Rest des Ausholens beim ersten Angriff: Der Bogenschütze trägt den ersten Pfeil schon in der Hand.
 const READY := {"schwert": 0.34, "bogen": 0.53, "axt": 0.5, "reiter": 0.45}
 const LOOKS := 3
+## Größenunterschied je Einheit Tiefe: kaum merklich, damit alle Truppen denselben Maßstab haben
+const DEPTH := 0.0015
 ## Bogenhand im Bild des Loslassens, in Spieleinheiten ab dem Fußpunkt
 const BOW_HAND := Vector2(24, -53)
 ## Höhe der Lebensanzeige, wo das Bild höher ist als die Trefferfläche
@@ -152,19 +154,34 @@ static func _pick(id: String, part: String, share: float) -> int:
 	var a: Array = ANIM[id][part]
 	return a[0] + clampi(int(share * a[1]), 0, a[1] - 1)
 
-static func frame_of(u: Unit) -> int:
+## Welche Bewegung zeigt die Truppe gerade?
+static func part_of(u: Unit) -> String:
 	var v := u.view
 	if u.dead:
-		return _pick(u.id, "tod", u.dead_t / 0.85)
-	if v.swinging():
-		return _pick(u.id, "hieb", 0.5 + 0.5 * v.since() / FOLLOW[u.id])
-	if v.strike_in < v.windup():
-		return _pick(u.id, "hieb", 0.499 - 0.5 * v.strike_in / WINDUP[u.id])
-	if v.hurt_t > 0.0:
-		return _pick(u.id, "treffer", 1.0 - v.hurt_t / UnitView.HURT_TIME)
-	if v.walking:
-		return _pick(u.id, "lauf", fposmod(v.way / 32.7 * STRIDE.get(u.id, 0.934), 1.0))
-	return _pick(u.id, "steh", fposmod(u.walk_t * 0.5, 1.0))
+		return "tod"
+	# Bleibt zwischen zwei Schlägen kaum Zeit, hält die Figur die Deckung, statt kurz zu zucken
+	if v.swinging() or v.strike_in < v.windup() or (not v.fresh and v.since() + v.strike_in < float(FOLLOW[u.id]) + float(WINDUP[u.id]) + 0.17):
+		return "hieb"
+	if v.hurt_t > 0.0 and not v.jolt_only:
+		return "treffer"
+	return "lauf" if v.gait_on > (0.04 if v._part == "steh" else 0.0) else "steh"
+
+static func frame_of(u: Unit) -> int:
+	var v := u.view
+	match part_of(u):
+		"tod":
+			return _pick(u.id, "tod", u.dead_t / 0.85)
+		"hieb":
+			if v.swinging():
+				return _pick(u.id, "hieb", 0.5 + 0.5 * v.since() / FOLLOW[u.id])
+			if v.strike_in < v.windup():
+				return _pick(u.id, "hieb", 0.499 - 0.5 * v.strike_in / WINDUP[u.id])
+			return _pick(u.id, "hieb", 1.0)
+		"treffer":
+			return _pick(u.id, "treffer", 1.0 - v.hurt_t / UnitView.HURT_TIME)
+		"lauf":
+			return _pick(u.id, "lauf", fposmod(v.way / 32.7 * STRIDE.get(u.id, 0.934), 1.0))
+	return _pick(u.id, "steh", fposmod(v.rest_t * 0.6, 1.0))
 
 ## Hält kleine Figuren scharf: feinere Bildstufe als üblich und etwas mehr Licht in den Tiefen.
 static func sharp() -> ShaderMaterial:
@@ -189,12 +206,12 @@ static func units() -> Array:
 	return UNITS.filter(func(id: String) -> bool: return _frames.has(id + "_0_0"))
 
 ## Ein Bild aus dem dicht gepackten Bogen: [x, y, Breite, Höhe, Abstand zum Fußpunkt x, y]
-static func draw_fighter(ci: CanvasItem, at: Vector2, id: String, team: int, look: int, i: int, k: float, jolt := 0.0) -> void:
+static func draw_fighter(ci: CanvasItem, at: Vector2, id: String, team: int, look: int, i: int, k: float, jolt := 0.0, alpha := 1.0) -> void:
 	_load()
 	var n := "%s_%d_%d" % [id, team, look]
 	var f: Array = _frames[n][i]
 	ci.draw_set_transform(at + Vector2(-2.6 * jolt, 0), -0.055 * jolt, Vector2(k, k))
-	ci.draw_texture_rect_region(tex(n), Rect2(f[4], f[5], f[2], f[3]), Rect2(f[0], f[1], f[2], f[3]))
+	ci.draw_texture_rect_region(tex(n), Rect2(f[4], f[5], f[2], f[3]), Rect2(f[0], f[1], f[2], f[3]), Color(1, 1, 1, alpha))
 	ci.draw_set_transform(Vector2.ZERO)
 
 static func draw_unit(ci: CanvasItem, u: Unit) -> void:
@@ -203,12 +220,15 @@ static func draw_unit(ci: CanvasItem, u: Unit) -> void:
 	var at := v.shift() / Vector2(u.scale.x, u.scale.y)
 	shadow(ci, at, 52.0 if u.id == "katapult" else 34.0 if u.id == "reiter" else 17.0)
 	if u.id == "katapult":
-		draw_catapult(ci, at, u, 0.345 * ZOOM[u.id] * k * (1.0 + v.lane * 0.005))
+		draw_catapult(ci, at, u, 0.345 * ZOOM[u.id] * k * (1.0 + v.lane * DEPTH))
 	elif ANIM.has(u.id):
 		# Treffer mitten im Angriff: kurzer Rückstoß statt eines Bildsprungs
 		var jolt := sin(PI * v.hurt_t / UnitView.HURT_TIME) if v.striking() and not u.dead else 0.0
 		# Hintere Reihe etwas kleiner, vordere etwas größer
-		draw_fighter(ci, at, u.id, u.team, v.look, frame_of(u), 0.345 * ZOOM.get(u.id, 1.0) * k * (1.0 + v.lane * 0.005), jolt)
+		var size := 0.345 * float(ZOOM.get(u.id, 1.0)) * k * (1.0 + v.lane * DEPTH)
+		draw_fighter(ci, at, u.id, u.team, v.look, frame_of(u), size, jolt)
+		if v.blend > 0.0 and v.frame_before >= 0:
+			draw_fighter(ci, at, u.id, u.team, v.look, v.frame_before, size, jolt, v.blend * v.blend * (3.0 - 2.0 * v.blend))
 	if u.carrying:
 		puff(ci, at + Vector2(-8, -52), 20, 0, Color(1, 0.7, 0.3, 0.7))
 

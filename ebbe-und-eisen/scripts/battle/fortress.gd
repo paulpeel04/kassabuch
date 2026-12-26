@@ -27,6 +27,8 @@ var _body: Node2D
 var hd := false
 var _fire: Node2D
 var _state := 0
+## Letzte Einschläge, nur für die Prüfansicht (hit_view.gd)
+var marks := []
 
 
 func setup(b: Node, t: int, health: float) -> void:
@@ -71,6 +73,10 @@ func stage() -> int:
 func hit(amount: float, at: Vector2) -> void:
 	if fallen or amount <= 0.0:
 		return
+	if HitView.on:
+		marks.append(at)
+		if marks.size() > 60:
+			marks.pop_front()
 	var before := stage()
 	hp = maxf(0.0, hp - amount)
 	if amount >= 4.0 and jam_guard <= 0.0 and at.distance_to(launcher_pos()) < 30.0:

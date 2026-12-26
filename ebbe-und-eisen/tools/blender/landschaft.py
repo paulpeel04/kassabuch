@@ -71,6 +71,7 @@ if what == "bruecke":
     # Steindamm mit flachen Bögen und Eisbrechern; Oberkante folgt genau dem Spielboden (Durchhang 2,6).
     lights(); W, SAG = 78.0, 2.6; top = lambda x: -SAG * math.sin(math.pi * min(1, max(0, x / W)))
     ST = stone("bruecke", (0.36, 0.345, 0.31), (0.12, 0.115, 0.105), 1.5, .62, .75, .2); SB = stone("kanten", (0.40, 0.38, 0.335), (0.14, 0.135, 0.12), bricks=False, moss=.8, soot=.15)
+    BACK = 13.8   # Hinterkante der Fahrbahn: so tief, dass alle Reihen der Truppen (unit_view.gd) sichtbar auf dem Pflaster stehen
     piers = [13.6, 30.6, 47.4, 64.4]; edges = [-1.0] + piers + [W + 1.0]; pw = 3.4; dx, dz = .4, .4
     def arch(x):
         for a, b in zip(edges, edges[1:]):
@@ -88,8 +89,8 @@ if what == "bruecke":
         for j in range(n):
             q0, q1 = j / n, (j + 1) / n; P = lambda x, t, b, q: (x, -2.7 + J(x, 0, b + (t - b) * q), b + (t - b) * q)
             pp = [P(x0, t0, b0, q0), P(x1, t1, b1, q0), P(x1, t1, b1, q1), P(x0, t0, b0, q1)]; quad(pp, [(p[0], p[2]) for p in pp])
-        quad([(x0, -2.7, t0), (x1, -2.7, t1), (x1, 2.7, t1), (x0, 2.7, t0)], [(x0, 0), (x1, 0), (x1, 5.4), (x0, 5.4)])
-        if b0 > -23: quad([(x0, 2.7, b0), (x1, 2.7, b1), (x1, -2.7, b1), (x0, -2.7, b0)], [(x0, 0), (x1, 0), (x1, 5.4), (x0, 5.4)])
+        quad([(x0, -2.7, t0), (x1, -2.7, t1), (x1, BACK, t1), (x0, BACK, t0)], [(x0, 0), (x1, 0), (x1, BACK + 2.7), (x0, BACK + 2.7)])
+        if b0 > -23: quad([(x0, BACK, b0), (x1, BACK, b1), (x1, -2.7, b1), (x0, -2.7, b0)], [(x0, 0), (x1, 0), (x1, BACK + 2.7), (x0, BACK + 2.7)])
     mesh("damm", v, f, ST, False, uv)
     k = Kit("steine", SB, .06)
     # Bogensteine
@@ -106,14 +107,14 @@ if what == "bruecke":
         w = rng.uniform(.9, 1.7)
         if rng.random() > .05: k.box((x + w / 2, -2.75, top(x + w / 2) - .12), (w * .96, .75, .42 + rng.uniform(-.05, .08)), Matrix.Rotation(-math.atan2(top(x + w) - top(x), w), 3, "Y"), .05, rng)
         x += w
-    for i in range(1500):
-        x, y = rng.uniform(-1.8, W + 1.8), rng.uniform(-2.3, 2.6); k.box((x, y, top(x) - .08), (rng.uniform(.5, .9), rng.uniform(.4, .7), .2), Matrix.Rotation(rng.uniform(-.2, .2), 3, "Z"), .05, rng)
+    for i in range(4600):
+        x, y = rng.uniform(-1.8, W + 1.8), rng.uniform(-2.3, BACK - .1); k.box((x, y, top(x) - .08), (rng.uniform(.5, .9), rng.uniform(.4, .7), .2), Matrix.Rotation(rng.uniform(-.2, .2), 3, "Z"), .05, rng)
     # hintere, niedrige Brüstung mit Lücken
     x = -1.5
     while x < W + 1.5:
         w = rng.uniform(.9, 1.6); h = 1
         if noise.noise(Vector((x * .13, 0, 5))) > -.18:
-            for j in range(2 if noise.noise(Vector((x * .3, 4, 5))) > -.1 else 1): k.box((x + w / 2, 2.6, top(x) + .2 + j * .5), (w * .95, .6, .48), jit=.05, rng=rng)
+            for j in range(2 if noise.noise(Vector((x * .3, 4, 5))) > -.1 else 1): k.box((x + w / 2, BACK - .1, top(x) + .2 + j * .5), (w * .95, .6, .48), jit=.05, rng=rng)
         x += w
     # Pfeiler mit keilförmigem Vorkopf
     for p in piers:

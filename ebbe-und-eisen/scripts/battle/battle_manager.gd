@@ -99,6 +99,10 @@ func _ready() -> void:
 		bars.battle = self
 		bars.z_index = 18
 		world.add_child(bars)
+	var hits := HitView.new()
+	hits.battle = self
+	hits.z_index = 19
+	world.add_child(hits)
 	_front = BattleFront.new()
 	_front.battle = self
 	_front.z_index = 15
@@ -205,7 +209,7 @@ func _check_end() -> void:
 	if forts[0].fallen:
 		_end(false, "Deine Festung ist gefallen.")
 	elif forts.size() > 1 and forts[1].fallen:
-		_end(true, "Die Rabenklippe liegt in Trümmern.")
+		_end(true, "Rotfels liegt in Trümmern." if hd else "Die Rabenklippe liegt in Trümmern.")
 
 
 func _end(victory: bool, reason: String) -> void:
@@ -511,5 +515,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		var j := [KEY_Q, KEY_W, KEY_E, KEY_R, KEY_T, KEY_Z].find(e.keycode)
 		if j >= 0 and j < roster.size():
 			use_card(roster[j])
+		if e.keycode == KEY_F3:
+			HitView.on = not HitView.on
 		if e.keycode in [KEY_ESCAPE, KEY_SPACE]:
 			hud.toggle_pause()

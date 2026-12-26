@@ -153,6 +153,10 @@ func toggle_pause() -> void:
 		SaveManager.data["settings"]["aim"] = k
 		SaveManager.save_game()))
 	v.add_child(UiKit.button("Weiter", toggle_pause, true))
+	if battle.hd:
+		v.add_child(UiKit.button("Trefferflächen ausblenden" if HitView.on else "Trefferflächen zeigen", func() -> void:
+			HitView.on = not HitView.on
+			toggle_pause()))
 	v.add_child(UiKit.button("Neu beginnen", func() -> void: GameManager.goto("battle")))
 	v.add_child(UiKit.button("Aufgeben", func() -> void: GameManager.goto("map" if battle.cfg["mode"] == "feldzug" else "menu")))
 

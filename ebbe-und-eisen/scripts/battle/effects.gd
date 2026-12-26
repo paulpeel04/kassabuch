@@ -40,6 +40,14 @@ func collapse(at: Vector2) -> void:
 	debris(at, Color("#8d8678"), 40, 260.0)
 
 func text(at: Vector2, s: String, col: Color, size := 18) -> void:
+	# Zwei Zahlen kurz nacheinander an derselben Stelle: die neue rückt über die alte
+	var free := false
+	while not free:
+		free = true
+		for o: Dictionary in texts:
+			if absf(o["p"].x - at.x) < 34.0 and absf(o["p"].y - at.y) < 17.0 and o["t"] > 0.35:
+				at.y = o["p"].y - 18.0
+				free = false
 	texts.append({"p": at, "s": s, "c": col, "z": size, "t": 1.3})
 
 func step(dt: float) -> void:

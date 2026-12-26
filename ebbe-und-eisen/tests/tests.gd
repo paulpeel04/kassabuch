@@ -172,6 +172,23 @@ func logic() -> void:
 			ok(HdArt.state(f) == n and ResourceLoader.exists("res://assets/hd/burg_%s_%d.png" % [HdArt.TEAM[t], n]), "Bauzustand %d/%d" % [t, n])
 		f.hp = f.max_hp
 		ok(f.contains(f.position + Vector2(-100 * f.scale.x, -120)) and not f.contains(f.position + Vector2(0, -290)), "Trefferfläche %d" % t)
+		# Die gezeichnete Burg füllt ihre Trefferflächen und steht nicht darüber hinaus (Bild: 32 Bildpunkte je 10 Einheiten)
+		for n in 3:
+			var img := (load("res://assets/hd/burg_%s_%d.png" % [HdArt.TEAM[t], n]) as Texture2D).get_image()
+			if img.is_compressed():
+				img.decompress()
+			var full := 0
+			var all := 0
+			var out := 0
+			for y in range(-225, -2, 3):
+				for x in range(-126, 126, 3):
+					var solid := img.get_pixel(int((13.0 + x / 10.0) * 32.0), int((23.5 + y / 10.0) * 32.0)).a > 0.5
+					var inside := Fortress.ZONES.any(func(z: Rect2) -> bool: return z.has_point(Vector2(x, y)))
+					all += int(inside)
+					full += int(inside and solid)
+					# Das offene Balkengerüst unter dem Geschützstand gehört zu keiner Trefferfläche
+					out += int(solid and not Fortress.ZONES.any(func(z: Rect2) -> bool: return z.grow(3.0).has_point(Vector2(x, y))) and not Rect2(40, -146, 82, 84).has_point(Vector2(x, y)))
+			ok(full > all * 0.98 and out == 0, "Burg %s %d: Trefferfläche zu %.1f %% gefüllt, Überstand %d" % [HdArt.TEAM[t], n, 100.0 * full / all, out])
 	for u: String in HdArt.UNITS:
 		b.spawn_unit(u, 0)
 		b.spawn_unit(u, 1)
@@ -190,7 +207,7 @@ func logic() -> void:
 	var seen := {}
 	for k in 420:
 		if k == 200:
-			a.root(1.0)
+			a.root(2.4)
 			a.hit(1.0)
 		b.step(1.0 / 60.0)
 		for u: Unit in [a, e]:
@@ -226,7 +243,7 @@ func logic() -> void:
 				if HdArt.frame_of(u) != 34:
 					wrong += 1
 			for o: Unit in b.units:
-				if o != u and o.team == u.team and not o.dead and absf(o.view.lane - u.view.lane) < 5.0:
+				if o != u and o.team == u.team and not o.dead and absf(o.view.lane - u.view.lane) < UnitView.SAME_LANE:
 					near = minf(near, absf(o.view.x() - u.view.x()))
 				elif o != u and o.team == u.team and not o.dead:
 					beside = minf(beside, absf(o.view.x() - u.view.x()))
@@ -255,12 +272,14 @@ func logic() -> void:
 		e = b.spawn_unit(id, 1)
 		a.position.x = 580.0
 		e.position.x = 700.0 if id == "axt" else 860.0
+		for u: Unit in [a, e]:   # zuerst ungestört stehen, damit das Atmen ganz zu sehen ist
+			u.root(1.8)
 		seen = {}
 		hits = 0
 		wrong = 0
 		for k in 1200:
 			if k == 330:
-				a.root(1.0)
+				a.root(2.4)
 				a.hit(1.0)
 			var was := {}
 			for u: Unit in b.units:
@@ -291,7 +310,7 @@ func logic() -> void:
 	for k in 1100:
 		b.ai.budget = 0.0
 		if k == 260:
-			a.root(1.0)
+			a.root(2.4)
 			a.hit(1.0)
 		b.step(1.0 / 60.0)
 		for u: Unit in [a, e]:
