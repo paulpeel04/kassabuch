@@ -1,0 +1,8 @@
+{
+  "wattlaeufer": {"name": "Wattläufer", "text": "Schnell und günstig. Hält keine Schläge aus.", "cost": 40, "hp": 32, "speed": 46, "damage": 8, "range": 26, "interval": 0.8, "castle": 4, "bounty": 14, "cooldown": 2.0, "armor": 1.0, "size": [18, 46]},
+  "deichwaechter": {"name": "Deichwächter", "text": "Trägt eine Deichbohle als Schild: halber Schaden durch Geschosse.", "cost": 75, "hp": 100, "speed": 27, "damage": 10, "range": 28, "interval": 1.1, "castle": 5, "bounty": 26, "cooldown": 4.0, "armor": 0.5, "size": [24, 48]},
+  "armbruster": {"name": "Armbruster", "text": "Schießt aus der Distanz und holt auch Drachen vom Himmel.", "cost": 80, "hp": 34, "speed": 32, "damage": 11, "range": 190, "interval": 1.7, "castle": 5, "bounty": 28, "cooldown": 4.5, "armor": 1.0, "ranged": true, "size": [18, 46]},
+  "stelzengaenger": {"name": "Stelzengänger", "text": "Läuft bei Flut einfach weiter.", "cost": 95, "hp": 52, "speed": 41, "damage": 15, "range": 44, "interval": 1.2, "castle": 7, "bounty": 32, "cooldown": 5.0, "armor": 1.0, "stilts": true, "size": [18, 76]},
+  "sturmramme": {"name": "Sturmramme", "text": "Langsam, zäh und verheerend für Mauern.", "cost": 160, "hp": 190, "speed": 19, "damage": 9, "range": 42, "interval": 2.0, "castle": 26, "bounty": 55, "cooldown": 10.0, "armor": 0.75, "size": [62, 44]},
+  "drachenreiter": {"name": "Drachenreiter", "text": "Fliegt über alles hinweg und wirft Tonbomben auf die Festung.", "cost": 140, "hp": 38, "speed": 58, "damage": 16, "range": 60, "interval": 2.4, "castle": 11, "bounty": 48, "cooldown": 9.0, "armor": 1.0, "flying": true, "size": [58, 62]}
+}

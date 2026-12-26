@@ -1,0 +1,13 @@
+{
+  "bolzen": {"name": "Bolzen", "text": "Gerade, schnell, kostenlos.", "kind": "dart", "damage": 17, "castle": 4, "cooldown": 0.85, "cost": 0, "radius": 5},
+  "faecher": {"name": "Federfächer", "text": "Fünf leichte Pfeile in einem Fächer.", "kind": "fan", "count": 5, "spread": 0.05, "damage": 10, "castle": 1.2, "cooldown": 1.9, "cost": 10, "radius": 4},
+  "harpune": {"name": "Harpune", "text": "Durchbohrt alles in ihrer Bahn.", "kind": "pierce", "damage": 34, "castle": 13, "cooldown": 2.6, "cost": 18, "radius": 8},
+  "glutampel": {"name": "Glutampel", "text": "Zerspringt zu einer Feuerlache. Erlischt im Wasser.", "kind": "fire", "damage": 8, "castle": 11, "dps": 17, "patch": 58, "duration": 5.0, "cooldown": 4.0, "cost": 28, "radius": 9},
+  "fangnetz": {"name": "Fangnetz", "text": "Hält Truppen fünf Sekunden fest und reißt Drachen herunter.", "kind": "net", "damage": 3, "castle": 0, "blast": 78, "duration": 5.0, "cooldown": 5.0, "cost": 22, "radius": 13},
+  "muehlstein": {"name": "Mühlstein", "text": "Rollt nach dem Aufprall weiter und überfährt alles.", "kind": "boulder", "damage": 48, "castle": 25, "roll": 300, "cooldown": 6.0, "cost": 42, "radius": 14},
+  "donnerfass": {"name": "Donnerfass", "text": "Gewaltige Explosion. Verheerend gegen Mauern.", "kind": "keg", "damage": 62, "castle": 44, "blast": 92, "cooldown": 9.0, "cost": 70, "radius": 13},
+  "sturmglocke": {"name": "Sturmglocke", "text": "Ruft sofort die Flut für acht Sekunden.", "kind": "bell", "ability": true, "duration": 8.0, "cooldown": 38.0, "cost": 55},
+  "maurer": {"name": "Maurer", "text": "Bessert die Festung um 18 % aus.", "kind": "repair", "ability": true, "heal": 0.18, "duration": 6.0, "cooldown": 30.0, "cost": 80},
+  "_pfeil": {"name": "Pfeil", "kind": "dart", "hidden": true, "damage": 11, "castle": 5, "cooldown": 1, "cost": 0, "radius": 4},
+  "_tonbombe": {"name": "Tonbombe", "kind": "keg", "hidden": true, "damage": 16, "castle": 11, "blast": 42, "cooldown": 1, "cost": 0, "radius": 8}
+}
