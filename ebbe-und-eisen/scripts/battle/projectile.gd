@@ -47,6 +47,8 @@ func step(dt: float) -> void:
 		stuck -= dt
 		done = stuck <= 0.0
 		modulate.a = clampf(stuck, 0.0, 1.0)
+		if w["kind"] == "ember":
+			queue_redraw()   # der steckende Pfeil brennt weiter
 		return
 	if rolling:
 		_step_rolling(dt)
@@ -83,7 +85,7 @@ func _check_hits() -> bool:
 		return true
 	var gy := Tide.ground_y(position.x)
 	if battle.tide.water_y < gy - 4.0 and position.y >= battle.tide.water_y and vel.y > 0.0 and w["kind"] != "keg":
-		if w["kind"] in ["dart", "fan", "pierce", "fire"]:
+		if w["kind"] in ["dart", "fan", "pierce", "fire", "ember"]:
 			battle.effects.splash(position, 7)
 			battle.sound("platsch", 0.5)
 			done = true
@@ -110,6 +112,12 @@ func _hit_unit(u: Unit) -> bool:
 		"fire", "net", "keg":
 			_impact(null)
 			return true
+		"ember":
+			u.hit(damage, true)
+			_impact(null)
+			stuck = 0.0
+			done = true
+			return true
 	u.hit(damage, true)
 	battle.effects.debris(position + u.drawn_shift(), (Color("#5b5045") if battle.hd else UnitArt.coat(u.team)), 4, 80.0)
 	battle.sound("treffer", 0.7)
@@ -131,6 +139,12 @@ func _impact(fort: Fortress) -> void:
 			if fort != null:
 				battle.effects.burn(position, 2.5)
 			done = true
+		"ember":
+			battle.sound("feuer", 0.7)
+			battle.add_fire(position, team, float(w["dps"]) * damage / float(w["damage"]), float(w["patch"]), float(w["duration"]))
+			if fort != null:
+				battle.effects.burn(position, 1.4)
+			stuck = 1.6
 		"net":
 			battle.sound("netz")
 			battle.cast_net(position, team, float(w["blast"]), float(w["duration"]), damage)

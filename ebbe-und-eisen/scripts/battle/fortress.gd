@@ -13,6 +13,7 @@ var team := 0
 var hp := 400.0
 var max_hp := 400.0
 var repair_left := 0.0
+var _mend_t := 0.0
 var repair_rate := 0.0
 var jam_time := 0.0
 var jam_guard := 0.0
@@ -107,6 +108,11 @@ func step(dt: float) -> void:
 	jam_guard = maxf(0.0, jam_guard - dt)
 	recoil = move_toward(recoil, 0.0, dt * 4.0)
 	if repair_left > 0.0 and not fallen:
+		if hd:
+			_mend_t -= dt
+			if _mend_t <= 0.0:   # Maurer bei der Arbeit: Mörtelstaub und kleine Steine an wechselnden Stellen
+				_mend_t = 0.16
+				battle.effects.mend(position + HdArt.mend_spot(time) * Vector2(scale.x, 1), stone_color())
 		var before := stage()
 		var amount := minf(repair_left, repair_rate * dt)
 		repair_left -= amount
@@ -125,6 +131,10 @@ func step(dt: float) -> void:
 		_fire.queue_redraw()
 	if fallen:
 		fall_t += dt
+		if hd:
+			_body.queue_redraw()   # die neue Burg stürzt in Teilen ein (HdArt)
+			queue_redraw()
+			return
 		_body.position.y = 190.0 * ease(minf(fall_t / 2.2, 1.0), 2.2)
 		_body.rotation = 0.09 * sin(fall_t * 9.0) * maxf(0.0, 1.0 - fall_t / 2.2) + 0.12 * minf(fall_t / 2.2, 1.0)
 	queue_redraw()
@@ -132,6 +142,8 @@ func step(dt: float) -> void:
 
 func _draw() -> void:
 	if fallen:
+		if hd:
+			HdArt.draw_dust(self, self, battle.wind)
 		return
 	if hd:
 		HdArt.draw_live(self, self)

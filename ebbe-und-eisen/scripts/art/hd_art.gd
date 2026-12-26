@@ -40,7 +40,73 @@ static func state(f: Fortress) -> int:
 	var s := f.hp / f.max_hp
 	return 2 if f.fallen or s <= 0.34 else (1 if s <= 0.68 else 0)
 
+## Einsturz: Die Burgteile sacken nacheinander hinter den Schutt. Ausschnitt (x, oberes und unteres y), Verzögerung, Dauer, Neigung.
+const COLLAPSE := [
+	[-130.0, -30.0, -150.0, 0.0, 0.25, 1.35, -0.05],
+	[36.0, 130.0, -235.0, -62.0, 0.0, 1.0, 0.30],
+	[36.0, 130.0, -64.0, 0.0, 0.70, 0.90, 0.04],
+	[-30.0, 36.0, -235.0, 0.0, 0.45, 1.55, 0.07],
+]
+
+## Verschiebung und Neigung eines Burgteils beim Einsturz
+static func _sunk(part: Array, t: float) -> Array:
+	var q := clampf((t - part[4]) / part[5], 0.0, 1.0)
+	return [q * q * (maxf(0.0, -part[2]) + 6.0), part[6] * q]
+
+static func _draw_collapse(ci: CanvasItem, f: Fortress) -> void:
+	var t := tex("burg_%s_2" % TEAM[f.team])
+	var solid := clampf((f.fall_t - 0.25) / 0.55, 0.0, 1.0)
+	for i in COLLAPSE.size():
+		var part: Array = COLLAPSE[i]
+		var s := _sunk(part, f.fall_t)
+		var low: float = minf(part[3] + s[0], 0.0)   # unter der Bodenlinie ist nichts zu sehen
+		var top: float = part[2] + s[0]
+		if low - top < 2.0 or part[2] + s[0] >= 0.0:
+			continue
+		var foot := Vector2((part[0] + part[1]) * 0.5, part[3] + s[0])
+		if i == 1 and foot.y < 40.0:   # Das Geschütz stürzt mit seinem Gerüst
+			var on := foot + (LAUNCH - Vector2(foot.x, part[3])).rotated(s[1])
+			if on.y < -20.0:
+				put(ci, "balliste_fuss", on + Vector2(0, 1), Vector2(120, 48), 0.19, s[1])
+				put(ci, "balliste_0", on, Vector2(216, 114), 0.2, f.aim_angle + s[1] * 2.0)
+		var pivot := Vector2(foot.x, minf(foot.y, 0.0))
+		ci.draw_set_transform(pivot, s[1])
+		ci.draw_texture_rect_region(t, Rect2(part[0] - pivot.x, top - pivot.y, part[1] - part[0], low - top),
+			Rect2((part[0] / 10.0 + 13.0) * 32.0, (part[2] / 10.0 + 23.5) * 32.0, (part[1] - part[0]) * 3.2, (low - top) * 3.2))
+		ci.draw_set_transform(Vector2.ZERO)
+	# Felsfuß der stehenden Burg geht im Staub in den Schutthaufen über
+	if solid < 1.0:
+		ci.draw_texture_rect_region(t, Rect2(-130, 0, 260, 25), Rect2(0, 23.5 * 32.0, 832, 80), Color(1, 1, 1, 1.0 - solid * solid))
+	if solid > 0.0:
+		put(ci, "burg_%s_3" % TEAM[f.team], Vector2.ZERO, Vector2(13.0 * 32, 23.5 * 32), 10.0 / 32.0, 0.0, Color(1, 1, 1, solid))
+
+## Staubwolken des Einsturzes und dünner Rauch über den Trümmern
+static func draw_dust(ci: CanvasItem, f: Fortress, wind: float) -> void:
+	var t := f.fall_t
+	var tower := _sunk(COLLAPSE[0], t)
+	var pole: Vector2 = POLES[2] + Vector2(0, tower[0])
+	if pole.y < -34.0:
+		flag(ci, pole, f.time, COAT[f.team], 1.0)
+	for i in 46:
+		var q: float = (t - 0.05 - 1.5 * fposmod(i * 0.618, 1.0)) / (1.5 + 0.9 * fposmod(i * 0.377, 1.0))
+		if q <= 0.0 or q >= 1.0:
+			continue
+		var x := -125.0 + 250.0 * fposmod(i * 0.7549, 1.0)
+		var out := (x * 0.45 + wind * f.scale.x * 1.2) * q
+		var g := lerpf(0.50, 0.62, fposmod(i * 0.51, 1.0))
+		puff(ci, Vector2(x + out, 4.0 - (20.0 + 95.0 * fposmod(i * 0.273, 1.0)) * sqrt(q)), (16.0 + 34.0 * fposmod(i * 0.419, 1.0)) * (0.5 + 1.1 * sqrt(q)), i * 1.3 + q * 0.9, Color(g, g * 0.92, g * 0.80, 0.80 * sin(PI * pow(q, 0.45)) * (1.0 - 0.4 * q)))
+	var calm := clampf((t - 1.4) / 1.5, 0.0, 1.0)
+	if calm > 0.0:
+		for i in EMBERS.size():
+			_plume(ci, f, wind, EMBERS[i], 0.62, i, calm)
+
+const LAUNCH := Vector2(86, -176)
+const EMBERS := [Vector2(-70, -16), Vector2(10, -24), Vector2(68, -18)]
+
 static func draw_body(ci: CanvasItem, f: Fortress) -> void:
+	if f.fallen:
+		_draw_collapse(ci, f)
+		return
 	var at := Fortress.LAUNCHER
 	put(ci, "balliste_fuss", at + Vector2(0, 1), Vector2(120, 48), 0.19)
 	# Kamera der Burgbilder: x -13..13, z -2,5..23,5 bei 32 Bildpunkten je Einheit (tools/blender/burg.py)
@@ -95,13 +161,16 @@ static func draw_smoke(ci: CanvasItem, f: Fortress, wind: float) -> void:
 		var e: Array = FIRES[i]
 		if st < e[2] or (st == 2 and e[2] == 1):
 			continue
-		var n := 13
-		for j in n:
-			var q := fposmod(f.time * 0.16 + float(j) / n + i * 0.37, 1.0)
-			var r: float = (9.0 + 46.0 * q) * e[1]
-			var p: Vector2 = e[0] + Vector2((wind * f.scale.x * 0.9 + 12.0) * q * q + sin(j * 2.4 + f.time * 0.5) * 9.0 * q, -150.0 * q * e[1])
-			var g := lerpf(0.07, 0.26, q)
-			puff(ci, p, r, j * 1.7 + f.time * 0.12, Color(g, g * 0.97, g * 0.94, 0.62 * sin(PI * minf(1.0, q * 1.15 + 0.05)) * (1.0 - q * 0.35)))
+		_plume(ci, f, wind, e[0], e[1], i, 1.0)
+
+static func _plume(ci: CanvasItem, f: Fortress, wind: float, at: Vector2, size: float, i: int, strong: float) -> void:
+	var n := 13
+	for j in n:
+		var q := fposmod(f.time * 0.16 + float(j) / n + i * 0.37, 1.0)
+		var r: float = (9.0 + 46.0 * q) * size
+		var p: Vector2 = at + Vector2((wind * f.scale.x * 0.9 + 12.0) * q * q + sin(j * 2.4 + f.time * 0.5) * 9.0 * q, -150.0 * q * size)
+		var g := lerpf(0.07, 0.26, q)
+		puff(ci, p, r, j * 1.7 + f.time * 0.12, Color(g, g * 0.97, g * 0.94, strong * 0.62 * sin(PI * minf(1.0, q * 1.15 + 0.05)) * (1.0 - q * 0.35)))
 
 static func draw_fire(ci: CanvasItem, f: Fortress) -> void:
 	var st := state(f)
@@ -261,15 +330,44 @@ static func catapult_frame(u: Unit) -> int:
 
 # --- Geschosse -------------------------------------------------------------
 
+## Fähigkeiten der Knopfleiste, von links nach rechts
+const WEAPONS := ["bolzen", "harpune", "brandpfeil", "faecher", "glutampel", "muehlstein", "donnerfass", "maurer"]
+## So heißen drei davon in dieser Szene, passend zum Sinnbild; Werte und Verhalten sind dieselben
+const LABEL := {"harpune": "Speer", "muehlstein": "Felsbrocken", "donnerfass": "Bombe"}
+
+static func label(id: String) -> String:
+	return LABEL.get(id, (GameData.units[id] if GameData.units.has(id) else GameData.weapons[id])["name"])
+
+## Wo die Maurer gerade arbeiten: wechselnde Stellen auf den Mauern
+static func mend_spot(t: float) -> Vector2:
+	var n := int(t / 0.16)
+	var z: Rect2 = Fortress.ZONES[n % 3]
+	return z.position + z.size * Vector2(fposmod(n * 0.618, 0.8) + 0.1, fposmod(n * 0.377, 0.8) + 0.1)
+
 static func draw_projectile(ci: CanvasItem, id: String, a: float, t: float) -> bool:
 	match id:
-		"bolzen", "harpune": put(ci, "bolzen", Vector2.ZERO, Vector2(84, 24), 0.27)
+		"bolzen": put(ci, "bolzen", Vector2.ZERO, Vector2(84, 24), 0.27)
+		"harpune": put(ci, "speer", Vector2.ZERO, Vector2(88, 28), 0.36)
 		"faecher": put(ci, "pfeil", Vector2.ZERO, Vector2(56, 16), 0.30)
+		"brandpfeil":
+			put(ci, "bolzen", Vector2.ZERO, Vector2(84, 24), 0.27)
+			for i in 5:   # Feuerschweif entlang der Flugbahn
+				puff(ci, Vector2(10.0 - i * 6.5, sin(t * 31.0 + i * 1.7) * 1.4 * i * 0.5), 6.2 - i * 0.8, t * 5.0 + i, Color(1.0, 0.62 - i * 0.09, 0.16, 0.85 - i * 0.14))
+			puff(ci, Vector2(12, 0), 4.0, t * 7.0, Color(1.0, 0.93, 0.62, 0.95))
 		"_pfeil":   # so lang und dünn wie der Pfeil auf der Sehne
 			ci.draw_texture_rect(tex("pfeil"), Rect2(-15.0, -1.7, 30.0, 3.4), false)
-		"muehlstein", "_brocken", "_tonbombe": put(ci, "stein" if id != "muehlstein" else "bild_muehlstein", Vector2.ZERO, Vector2(50, 50) if id != "muehlstein" else Vector2(128, 128), 0.20 if id != "muehlstein" else 0.13, a)
-		"glutampel":
-			put(ci, "bild_glutampel", Vector2.ZERO, Vector2(128, 128), 0.10, a * 0.25)
-			flames(ci, Vector2(0, -9).rotated(a * 0.25), 7.0, t)
+		"_brocken", "_tonbombe": put(ci, "stein", Vector2.ZERO, Vector2(50, 50), 0.20, a)
+		"muehlstein": put(ci, "felsbrocken", Vector2.ZERO, Vector2(69, 69), 0.27, a)
+		"donnerfass":
+			put(ci, "bombe", Vector2.ZERO, Vector2(75, 84), 0.25, a * 0.35)
+			var tip := Vector2(5.2, -17.0).rotated(a * 0.35)
+			for i in 4:   # die Lunte sprüht
+				puff(ci, tip + Vector2.from_angle(t * 19.0 + i * 2.1) * (1.0 + 3.5 * fposmod(t * 6.0 + i * 0.27, 1.0)), 2.6, 0.0, Color(1.0, 0.86, 0.45, 0.9))
+			puff(ci, tip, 6.0, t * 9.0, Color(1.0, 0.66, 0.25, 0.75))
+		"glutampel":   # drei brennende Töpfe dicht beieinander, ein gemeinsamer Aufprall
+			for i in 3:
+				var o: Vector2 = [Vector2(-8, 3), Vector2(8, -1), Vector2(0, -9)][i].rotated(a * 0.18)
+				put(ci, "bild_glutampel", o, Vector2(128, 128), 0.062, a * 0.25 + i)
+				flames(ci, o + Vector2(0, -5), 4.6, t + i * 0.4)
 		_: return false
 	return true

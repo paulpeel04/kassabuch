@@ -197,6 +197,53 @@ func logic() -> void:
 	for u: Unit in b.units:
 		ok(not HdArt.ANIM.has(u.id) or HdArt.frame_of(u) >= 0 and HdArt.frame_of(u) < 70, "Bildnummer " + u.id)
 	b.free()
+	# Knopfleiste: acht Fähigkeiten und fünf Truppen in der Reihenfolge der Bildvorlage, gleich groß, gleicher Abstand
+	b = battle({"mode": "frei", "env": "rotfels", "difficulty": "ruhig"})
+	ok(b.weapons == ["bolzen", "harpune", "brandpfeil", "faecher", "glutampel", "muehlstein", "donnerfass", "maurer"] and b.roster == ["katapult", "bogen", "reiter", "axt", "schwert"], "Belegung der Leiste")
+	ok(b.level["weapons"].keys() == ["bolzen", "faecher", "glutampel"], "Waffen des Computergegners unverändert")
+	for id: String in b.weapons + b.roster:
+		ok(ResourceLoader.exists("res://assets/hd/symbol_%s.png" % id), "Sinnbild " + id)
+	var bar := HdHud.Bar.new()
+	bar.battle = b
+	add_child(bar)
+	for wide: float in [1280.0, 1560.0]:
+		bar.size = Vector2(wide, 720)
+		var at := bar.get_children().map(func(q: HdHud.Round) -> float: return q.position.x + q.size.x * 0.5)
+		var step: float = at[1] - at[0]
+		ok(at.size() == 13 and at[0] - bar.get_child(0).r > 0.0 and at[12] + bar.get_child(12).r < wide, "Leiste passt auf %d" % wide)
+		ok(range(1, 13).all(func(i: int) -> bool: return absf(at[i] - at[i - 1] - step * (2.0 if i == 8 else 1.0)) < 0.1), "Gleiche Abstände, zwei Plätze Lücke")
+	bar.free()
+	# Jede Fähigkeit wirkt: Schaden an Truppen und Burg, Preis und Ladezeit; die Reparatur heilt
+	for id: String in b.weapons:
+		b.free()
+		b = battle({"mode": "frei", "env": "rotfels", "difficulty": "ruhig"})
+		b.level["weapons"] = {}
+		b.ai = null
+		b.wind = 0.0
+		b.economy.taler = 200.0
+		var before: float = b.economy.taler
+		if id == "maurer":
+			b.forts[0].hp = b.forts[0].max_hp * 0.5
+			b.use_card(id)
+			ok(absf(before - b.economy.taler - b.cost_of(id)) < 0.01 and b.cooldowns[id] > 0.0, "Preis und Ladezeit " + id)
+			for k in 400: b.step(1.0 / 60.0)
+			ok(absf(b.forts[0].hp / b.forts[0].max_hp - 0.68) < 0.005, "Reparatur heilt 18 %")
+			continue
+		var foe: Unit = b.spawn_unit("axt", 1)
+		foe.position.x = 660.0
+		foe.rooted = 9.0
+		b.use_card(id)
+		ok(b.selected == id and b.fire(Ballistics.aim(b.forts[0].launcher_pos(), foe.center(), 0.0)), "Schuss " + id)
+		ok(absf(before - b.economy.taler - b.cost_of(id)) < 0.01 and b.cooldowns[id] > 0.0, "Preis und Ladezeit " + id)
+		for k in 200: b.step(1.0 / 60.0)
+		ok(foe.hp < foe.max_hp, "Treffer auf Truppe " + id)
+		var wall: float = b.forts[1].hp
+		b.cooldowns[id] = 0.0
+		b.economy.taler = 200.0
+		b.fire(Ballistics.aim(b.forts[0].launcher_pos(), b.forts[1].position + Vector2(20, -120), 0.0))
+		for k in 200: b.step(1.0 / 60.0)
+		ok(b.forts[1].hp < wall, "Treffer auf Burg " + id)
+	b.free()
 	# Schwertkämpfer: alle fünf Bilderfolgen kommen im echten Gefecht vor
 	b = battle({"mode": "frei", "env": "rotfels", "difficulty": "ruhig"})
 	var a := b.spawn_unit("schwert", 0)

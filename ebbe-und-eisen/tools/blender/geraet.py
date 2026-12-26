@@ -75,3 +75,25 @@ if what == "knopf":
     obj(pot, "glutampel", 1.2)
     def mill(m): disc((0, 0, 0), .95, .5, m["s"], 64, .12); ring((0, -.26, 0), .24, .08, .08, m["i"]); k = Kit("r", plain("rille", (.03, .03, .03), 1.), 0); [k.beam((.32 * math.cos(i * math.tau / 10), -.27, .32 * math.sin(i * math.tau / 10)), (.84 * math.cos(i * math.tau / 10 + .28), -.27, .84 * math.sin(i * math.tau / 10 + .28)), .05) for i in range(10)]; k.build()
     obj(mill, "muehlstein", 1.25)
+
+if what == "geschosse2":   # Speer, Bombe und Felsbrocken zur Knopfleiste
+    start(); m = mats(); k = Kit("schaft", m["w"], .02); k.beam((-1.9, 0, 0), (1.05, 0, 0), .17); k.build(); st = plain("stahl", (0.34, 0.35, 0.37), .32, .95, .4, 9)
+    sec = [(1.0, .07, .07), (1.12, .10, .08), (1.25, .26, .05), (1.45, .30, .045), (1.75, .20, .04), (2.15, .01, .01)]; v, f = [], []
+    for x, h, d in sec:
+        for i in range(16): a = i * math.tau / 16; v.append((x, d * math.sin(a), h * math.cos(a)))
+    for j in range(len(sec) - 1):
+        for i in range(16): f.append((j * 16 + i, j * 16 + (i + 1) % 16, (j + 1) * 16 + (i + 1) % 16, (j + 1) * 16 + i))
+    mesh("klinge", v, f, st, True); k = Kit("fang", st, .02); k.box((.96, 0, 0), (.10, .16, .52)); k.box((.72, 0, 0), (.14, .22, .22)); k.box((-1.0, 0, 0), (.08, .20, .20)); k.build()
+    fe = plain("feder", (0.42, 0.39, 0.33), .85, 0, .6, 14); g = Kit("federn", fe, 0)
+    for s in (-1, 0, 1): g.box((-1.5, 0, 0), (.80, .025, .56), Matrix.Rotation(s * 1.0, 3, "X"), .02)
+    g.build(); camera(-2.2, 2.4, -.7, .7, 40, 0); render(f"{out}/speer.png")
+    start(); ei = plain("gusseisen", (0.055, 0.055, 0.06), .42, .85, .7, 7); m = mats(); v, f = [], []
+    prof = [(.72 * math.sin(a), -.72 * math.cos(a)) for a in (i * math.pi / 22 for i in range(20))] + [(.24, .70), (.24, .86), (.19, .88), (.17, .84)]
+    for r, z in prof:
+        for i in range(48): a = i * math.tau / 48; v.append((r * math.cos(a), r * math.sin(a), z))
+    for j in range(len(prof) - 1):
+        for i in range(48): f.append((j * 48 + i, j * 48 + (i + 1) % 48, (j + 1) * 48 + (i + 1) % 48, (j + 1) * 48 + i))
+    mesh("bombe", v, f, ei, True); ring((0, 0, 0), .735, .03, .05, m["i"]); k = Kit("lunte", plain("hanf", (.30, .22, .12), .9), .01); P = [Vector((0, 0, .84)), Vector((.02, -.02, .98)), Vector((.10, -.03, 1.10)), Vector((.22, -.03, 1.16)), Vector((.34, -.02, 1.15))]
+    for a, b in zip(P, P[1:]): k.beam(a, b + (b - a) * .1, .075)
+    k.build(); camera(-1.25, 1.25, -1.1, 1.4, 60, 0); render(f"{out}/bombe.png")
+    start(); m = mats(); v, f = [], []; boulder(v, f, (0, 0, 0), .9, random.Random(5), .85, 4, .5); mesh("fels", v, f, m["s"]); camera(-1.15, 1.15, -1.15, 1.15, 60, 0); render(f"{out}/felsbrocken.png")

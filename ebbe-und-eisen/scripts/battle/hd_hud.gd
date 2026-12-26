@@ -40,32 +40,106 @@ static func pie(ci: CanvasItem, c: Vector2, r: float, from: float, to: float, co
 		p.append(c + Vector2.from_angle(-PI * 0.5 + TAU * lerpf(from, to, float(i) / n)) * r)
 	ci.draw_colored_polygon(p, col)
 
-## Steinscheibe mit Metallreif. ready 0..1: der Messingreif wächst beim Nachladen.
-static func button(ci: CanvasItem, c: Vector2, r: float, ready: float, lit := false) -> void:
-	wedge(ci, HdArt.tex("rauch"), c + Vector2(0, 4), r * 1.25, 0, 1, Color(0, 0, 0, 0.55))
-	if lit:
-		wedge(ci, HdArt.tex("rauch"), c, r * 1.62, 0, 1, Color(1.0, 0.72, 0.28, 0.75))
-	wedge(ci, HdArt.tex("knopfstein"), c, r, 0, 1)
+## Dunkler, runder Grund. lit: weicher Schein beim Fertigladen.
+static func button(ci: CanvasItem, c: Vector2, r: float, _ready: float, lit := 0.0) -> void:
+	wedge(ci, HdArt.tex("rauch"), c + Vector2(0, 3), r * 1.18, 0, 1, Color(0, 0, 0, 0.45))
+	if lit > 0.0:
+		wedge(ci, HdArt.tex("rauch"), c, r * 1.5, 0, 1, Color(1.0, 0.86, 0.40, 0.6 * lit))
+	wedge(ci, HdArt.tex("knopfgrund"), c, r, 0, 1)
 
+## Grauer Reif; der goldene wächst beim Nachladen im Uhrzeigersinn darüber.
 static func rim(ci: CanvasItem, c: Vector2, r: float, ready: float, tint := Color.WHITE) -> void:
 	wedge(ci, HdArt.tex("ring_laden"), c, r, 0, 1)
 	wedge(ci, HdArt.tex("ring_bereit"), c, r, 0, ready, tint)
 
 
+## Die Leiste: acht Fähigkeiten links, zwei Plätze frei, fünf Truppen rechts. 13 gleich große Knöpfe in gleichem Abstand
+## über die ganze Breite. Maße aus der Bildvorlage (Bildbreite 1206): erster Mittelpunkt 48, Abstand 84,85, Halbmesser 36,5, Mitte 53 über dem Rand.
+class Bar extends Control:
+	var battle: BattleManager
+	var side := 0.0   # Rand für Aussparungen am Telefon
+	const WIDE := 1206.0
+	var _tip := ""
+	var _tip_x := 0.0
+	var _tip_t := 0.0
+	var _tip_bad := false
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+	func _ready() -> void:
+		var keys := "QWERTZ"
+		for i in battle.weapons.size():
+			_put(battle.weapons[i], i, str(i + 1))
+		for i in battle.roster.size():
+			_put(battle.roster[i], 14 - battle.roster.size() + i, keys[i])
+		resized.connect(_arrange)
+		_arrange()
+
+	func _put(id: String, slot: int, key: String) -> void:
+		var r := Round.new()
+		r.id = id
+		r.battle = battle
+		r.hotkey = key
+		r.slot = slot
+		r.bar = self
+		add_child(r)
+
+	func _arrange() -> void:
+		var k := (size.x - 2.0 * side) / WIDE
+		for r: Round in get_children():
+			r.r = 36.5 * k
+			r.size = Vector2(84.85 * k, 90.0 * k)
+			r.position = Vector2(side + (48.0 + 84.85 * r.slot) * k, size.y - 53.0 * k) - Vector2(r.size.x * 0.5, 45.0 * k)
+
+	func tell(from: Round, t: String, bad := false) -> void:
+		_tip = t
+		_tip_bad = bad
+		_tip_x = from.position.x + from.size.x * 0.5
+		_tip_t = 1.7
+
+	func _process(dt: float) -> void:
+		if _tip_t > 0.0:
+			_tip_t -= dt
+			queue_redraw()
+
+	## Name und Preis kurz über dem berührten Knopf
+	func _draw() -> void:
+		if _tip_t <= 0.0:
+			return
+		var k := (size.x - 2.0 * side) / WIDE
+		var w := HdHud.font().get_string_size(_tip, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * k)).x + 8.0
+		var x := clampf(_tip_x - w * 0.5, 10.0, size.x - w - 10.0)
+		var a := clampf(_tip_t * 3.0, 0.0, 1.0)
+		HdHud.words(self, Vector2(x, size.y - 102.0 * k), w, _tip, int(17 * k), Color(Color("#ff9a7c") if _tip_bad else Color("#f3e3b4"), a))
+
+
 class Round extends Control:
 	var id := ""
 	var battle: BattleManager
+	var bar: Bar
 	var hotkey := ""
+	var slot := 0
+	var r := 44.0
 	var _flash := 0.0
 	var _was := 1.0
-	const R := 41.0
 
 	func _init() -> void:
-		custom_minimum_size = Vector2(88, 104)
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 	func _gui_input(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
+			var cost := battle.cost_of(id)
+			var poor := not battle.economy.can_afford(cost)
+			var loading: bool = battle.cooldowns[id] > 0.0
+			var t := HdArt.label(id) + (" · %d Taler" % cost if cost > 0 else "")
+			if poor:
+				t += " – zu wenig Taler"
+			elif loading and (GameData.units.has(id) or GameData.weapons[id].get("ability", false)):
+				t += " – lädt noch"
+				poor = true
+			bar.tell(self, t, poor)
 			battle.use_card(id)
 			accept_event()
 
@@ -80,19 +154,17 @@ class Round extends Control:
 		_was = ready
 		var cost := battle.cost_of(id)
 		var rich := battle.economy.can_afford(cost)
-		var on := battle.selected == id
-		var c := Vector2(44, 46)
-		HdHud.button(self, c, R, ready, on or _flash > 0.0)
-		var dim := Color(1.45, 1.4, 1.3) if ready >= 1.0 and rich else Color(0.75, 0.75, 0.8)
-		HdHud.wedge(self, HdArt.tex("bild_" + id), c, R * 0.72, 0, 1, dim)
-		if id == "glutampel":
-			HdArt.flames(self, c + Vector2(0, -17), 6.5, Time.get_ticks_msec() * 0.001)
-		if ready < 1.0:
-			HdHud.pie(self, c, R * 0.73, ready, 1.0, Color(0.02, 0.02, 0.03, 0.55))
-		HdHud.rim(self, c, R, ready if rich else 0.0, Color(1.25, 1.2, 1.05) if on else Color.WHITE)
-		if _flash > 0.0:
-			draw_arc(c, R * (1.0 + (1.0 - _flash) * 0.35), 0, TAU, 40, Color(1.0, 0.85, 0.5, _flash * 0.8), 3.0, true)
-		HdHud.words(self, Vector2(0, 99), 88, str(cost) if cost > 0 else "frei", 19, Color("#f0d48c") if rich else Color("#d8674e"))
+		var c := size * 0.5
+		HdHud.button(self, c, r, ready, _flash)
+		# Silbern, das gewählte Geschoss golden
+		var col := Color(1.12, 0.90, 0.32) if battle.selected == id else Color(1.06, 1.06, 1.06)
+		if not rich:
+			col = Color(col.r * 0.45, col.g * 0.45, col.b * 0.45)
+		HdHud.wedge(self, HdArt.tex("symbol_" + id), c, r * 0.76, 0, 1, col)
+		HdHud.rim(self, c, r, ready if rich else 0.0)
+		if GameData.units.has(id):   # kleine Zahl unten rechts wie in der Vorlage: der Preis
+			var z := int(r * 0.42)
+			HdHud.words(self, Vector2(c.x + r * 1.13 - 80.0, c.y + r * 1.0), 80.0, str(cost), z, Color("#eeb27c") if rich else Color("#d8674e"), HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 class Menu extends Control:
@@ -116,7 +188,7 @@ class Menu extends Control:
 		var c := Vector2(32, 32)
 		HdHud.button(self, c, R, 0.0)
 		HdHud.rim(self, c, R, 0.0)
-		var m := Color("#d8c9a4")
+		var m := Color("#dcdcda")
 		match kind:
 			"pause":
 				for x: float in [-6.5, 1.5]:
@@ -149,7 +221,7 @@ class Gauges extends Control:
 		HdHud.pie(self, c, 31, 0, 1, Color(0.03, 0.03, 0.035, 0.6))
 		HdHud.pie(self, c, 31, 0, _shown[i], Color("#d9b46a", 0.8))
 		HdHud.pie(self, c, 31, 0, k, col.lightened(0.12))
-		HdHud.wedge(self, HdArt.tex("knopfstein"), c, 23, 0, 1)
+		HdHud.wedge(self, HdArt.tex("knopfgrund"), c, 26, 0, 1)
 		HdHud.rim(self, c, 40, 1.0 if k > 0.34 else 0.0)
 		HdHud.words(self, c + Vector2(-30, 7), 60, str(int(ceil(k * 100.0))), 20)
 		HdHud.words(self, c + (Vector2(-196, 8) if left else Vector2(46, 8)), 150, title, 17, Color("#e6cf9c"), HORIZONTAL_ALIGNMENT_RIGHT if left else HORIZONTAL_ALIGNMENT_LEFT)

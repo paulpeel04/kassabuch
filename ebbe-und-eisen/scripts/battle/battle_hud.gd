@@ -17,23 +17,29 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var s := UiKit.safe(self)
+	if battle.hd:
+		var bar := HdHud.Bar.new()
+		bar.battle = battle
+		bar.side = maxf(0.0, s.x - 16.0)
+		bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(bar)
 	var dock := UiKit.box(false, 5)
 	dock.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	dock.offset_left = s.x
 	dock.offset_right = -s.x
-	dock.offset_top = (-106.0 if battle.hd else -88.0) - s.y * 0.4
+	dock.offset_top = -88.0 - s.y * 0.4
 	dock.offset_bottom = -s.y * 0.4
 	dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dock)
 	var n := 1
-	for id: String in battle.weapons:
+	for id: String in ([] if battle.hd else battle.weapons):
 		dock.add_child(_card(id, str(n)))
 		n += 1
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dock.add_child(gap)
-	for i in battle.roster.size():
+	for i in (0 if battle.hd else battle.roster.size()):
 		dock.add_child(_card(battle.roster[i], "QWERTZ"[i]))
 	var top := UiKit.box(false, 10)
 	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -90,7 +96,7 @@ func _ready() -> void:
 	announce(battle.level["name"])
 
 func _card(id: String, key: String) -> Control:
-	var c = HdHud.Round.new() if battle.hd else BattleCard.new()
+	var c := BattleCard.new()
 	c.id = id
 	c.battle = battle
 	c.hotkey = key

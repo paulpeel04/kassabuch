@@ -1,5 +1,5 @@
 """Eine Burg, deren Architektur genau auf den Trefferflächen des Spiels steht. Beide Seiten haben dieselbe Geometrie,
-nur Stein, Dach und Wappen unterscheiden sich. Drei Bauzustände: 0 unversehrt, 1 beschädigt, 2 schwer zerstört.
+nur Stein, Dach und Wappen unterscheiden sich. Bauzustände: 0 unversehrt, 1 beschädigt, 2 schwer zerstört, 3 eingestürzt (nur nach dem Ende des Gefechts).
 Aufruf: python burg.py <blau|rot> <zustand> <zielordner> [bildpunkte] [abtastungen]
 
 Trefferflächen aus scripts/battle/fortress.gd (ZONES), 1 Blender-Einheit = 10 Spieleinheiten:
@@ -11,7 +11,7 @@ who, state, out = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 px = float(sys.argv[4]) if len(sys.argv) > 4 else 32
 reset(int(sys.argv[5]) if len(sys.argv) > 5 else 56); lights(); rng = random.Random(7)
 BLUE = who == "blau"
-soot = [0, 0.5, 0.85][state]
+soot = [0, 0.5, 0.85, 0.8][state]
 ST = stone("mauer", soot=soot, light=(0.42, 0.40, 0.36) if BLUE else (0.375, 0.35, 0.325))
 SB = stone("quader", bricks=False, soot=soot * 0.7, moss=0.45, light=(0.46, 0.44, 0.39) if BLUE else (0.41, 0.38, 0.35))
 RB = stone("schutt", bricks=False, moss=0.12, soot=soot * 0.4, light=(0.40, 0.375, 0.33), dark=(0.13, 0.12, 0.11))
@@ -35,7 +35,14 @@ def nz(p, s=0.5): return noise.noise(Vector(p) * s + q0) + 0.5 * noise.noise(Vec
 ZONES = [(1, (-1.7, -1.2, 14.0), (1.5, 1.5, 1.7)), (1, (-6.3, 1.0, 11.4), (1.7, 1.5, 1.5)), (1, (8.7, -3.7, 3.7), (1.35, 1.2, 1.3)), (1, (-2.3, -1.5, 21.4), (0.8, 0.9, 1.1)), (1, (-10.7, -0.2, 9.7), (0.9, 1.0, 1.1)),
          (2, (-7.9, 0.4, 5.0), (1.9, 1.3, 2.3)), (2, (1.7, -1.2, 9.6), (1.7, 1.4, 2.4)), (2, (3.3, -1.9, 19.9), (1.0, 0.9, 1.3)), (2, (2.2, -3.7, 3.4), (1.5, 1.2, 1.5)), (2, (-10.4, -0.4, 13.6), (1.6, 1.8, 0.8)), (2, (0.6, 0.4, 21.2), (1.8, 1.7, 1.3))]
 FALLS = [(2, 5.0, 8.2, -5, -2.4, 6.6, 4.9), (2, -9.0, -3.2, -0.2, 2.6, 12.9, 9.6)]
+# Eingestürzte Burg (Zustand 3): So hoch stehen die Mauerreste noch (x, Höhe)
+CUT = [(-13, 5.2), (-10.6, 5.6), (-9.0, 3.6), (-6.5, 1.8), (-4.2, 2.6), (-2.9, 5.6), (-1.2, 7.2), (.6, 5.0), (2.2, 3.2), (3.6, 2.6), (4.6, 4.0), (5.6, 3.4), (7.4, 2.2), (9.0, 3.0), (10.4, 4.3), (13, 3.6)]
+def cut(x):
+    for (a, h), (b, k) in zip(CUT, CUT[1:]):
+        if a <= x <= b: return h + (k - h) * (x - a) / (b - a)
+    return 3.0
 def gone(p, grow=0.0):
+    if state == 3: return p[2] > cut(p[0]) + nz(p, .7) * 1.3 - grow
     for s, x0, x1, y0, y1, a, b in FALLS:
         if state >= s and x0 < p[0] < x1 and y0 < p[1] < y1 and p[2] > a + (b - a) * (p[0] - x0) / (x1 - x0) + nz(p, .55) * 1.1 - grow * 1.6: return True
     for s, c, r in ZONES:
@@ -67,7 +74,7 @@ def block(name, x0, x1, y0, y1, s1, wall=1.0, seed=0, dark=True):
         z += .62; j += 1
     k.build()
     if dark: d = Kit("innen", DK, 0); d.box((c[0], (y0 + y1) / 2 + .3, z1 / 2 - .4), (x1 - x0 - .3, .2, z1 + .2)); d.build()
-    k = Kit("decken", WB if state == 2 else WD); z = 3.4
+    k = Kit("decken", WB if state >= 2 else WD); z = 3.4
     while z < z1 - .6:
         for i in range(int((x1 - x0 - 1.2) / .6)):
             x = x0 + .9 + i * .6
@@ -127,7 +134,7 @@ def turret(x, y, r, s0, s1, seed=0, corbel=False, slit=()):
 
 def gable(x0, x1, y0, ym, s0, s1, over=.35, dormers=()):
     """Satteldach, First entlang x: von vorn ein geschlossenes Rechteck. Die hintere Dachhälfte bleibt immer stehen."""
-    k = Kit("satteldach", TL, .012); w = Kit("stuhl", WB if state == 2 else WD); z0, z1 = H(s0, y0 - over), H(s1, ym) - .12
+    k = Kit("satteldach", TL, .012); w = Kit("stuhl", WB if state >= 2 else WD); z0, z1 = H(s0, y0 - over), H(s1, ym) - .12
     W, h = ym - y0 + over, z1 - z0; L = math.hypot(h, W); sl = math.atan2(h, W); n = int(L / .34); m = int((x1 - x0) / .44)
     for side in (-1, 1):
         for j in range(n + 1):
@@ -152,7 +159,7 @@ def gable(x0, x1, y0, ym, s0, s1, over=.35, dormers=()):
     k.build(); w.build()
     for x, s in dormers:
         q = (H(s, ym) - z0) / h; y = ym - W * (1 - q) - .15; z = H(s, y)
-        if gone((x, y, z)) or state == 2: continue
+        if gone((x, y, z)) or state >= 2: continue
         g = Kit("gaube", WD, .03); g.box((x, y + .5, z), (1.05, 1.3, 1.15), jit=.02, rng=rng); g.build()
         g = Kit("gaubenlicht", GL if state < 2 else DK, 0); g.box((x, y - .17, z + .02), (.5, .06, .62)); g.build()
         g = Kit("gaubenkreuz", IR, 0); g.beam((x, y - .21, z - .32), (x, y - .21, z + .34), .06); g.beam((x - .26, y - .21, z + .05), (x + .26, y - .21, z + .05), .05); g.build()
@@ -179,7 +186,7 @@ def curtain(x0, x1, yf, yb, s1, gate, gw, gh):
         for j in range(int(gh / .55) + 1): g.beam((gate - gw / 2, y + .05, .4 + j * .55), (gate + gw / 2, y + .05, .4 + j * .55), .09)
     else:
         for i in range(6): g.beam((gate - gw / 2 + i * .5, y - .3 - i * .08, 0), (gate - gw / 2 + i * .55 + .1, y, gh * (.55 + .09 * (i * 3 % 5))), .1)
-    g.build(); d = Kit("schwarz", DK, 0); d.box(((x0 + x1) / 2, yb - .7, h / 2 - .2), (x1 - x0 - .4, .15, h - .3)); d.build()
+    g.build(); d = Kit("schwarz", DK, 0); top = h - .3 if state < 3 else 2.4; d.box(((x0 + x1) / 2, yb - .7, top / 2 - .05), (x1 - x0 - .4, .15, top)); d.build()
 
 def buttress(x, y, w, s1, d0=1.2):
     k = Kit("strebe", SB, .05); h = H(s1, y); n = int(h / .55)
@@ -228,12 +235,12 @@ def crest(x, y, s, k=1.0):
 
 def platform(x0, x1, yf, yb, s0, s1, foot_s):
     """Geschützplattform: offenes Holzgerüst auf der Wehrmauer, massiv ist nur die Bohlenbrüstung."""
-    mt = WB if state == 2 else WD; k = Kit("geruest", mt, .03); a, b = x0 + .75, x1 - .75
+    mt = WB if state >= 2 else WD; k = Kit("geruest", mt, .03); a, b = x0 + .75, x1 - .75
     for y in (yf, yb):
         zt, zb = H(s0, y) + .1, H(foot_s, y) - .8
         for x in (a, b): k.beam((x, y, zb), (x, y, zt), .44)
         for q, r in ((a, b), (b, a)):
-            if state == 2 and q > r and y == yf: k.beam((q, y - .05, zb + 2.4), ((q + r) / 2 + .4, y - .05, zb + 5.4), .2); continue
+            if state >= 2 and q > r and y == yf: k.beam((q, y - .05, zb + 2.4), ((q + r) / 2 + .4, y - .05, zb + 5.4), .2); continue
             k.beam((q, y - .05, zb + 2.2), (r, y - .05, zt - 1.0), .2)
         k.beam((a - .5, y - .1, zb + 1.9), (b + .5, y - .1, zb + 1.9), .24); k.beam((a - .5, y - .1, zt - .7), (b + .5, y - .1, zt - .7), .24)
         for x, e in ((a, 1), (b, -1)): k.beam((x + e * .1, y, zt - 2.0), (x + e * 1.4, y, zt - .1), .2)
@@ -250,7 +257,7 @@ def platform(x0, x1, yf, yb, s0, s1, foot_s):
         lo, hi = H(s0 + .25, y), H(s1 - .05, y)
         for i in range(n):
             x = x0 + (i + .5) * (x1 - x0) / n
-            if state == 2 and y < yf and i in (3, 8): hi2 = lo + (hi - lo) * .55
+            if state >= 2 and y < yf and i in (3, 8): hi2 = lo + (hi - lo) * .55
             else: hi2 = hi - rng.uniform(0, .07)
             k.box((x, y, (lo + hi2) / 2), ((x1 - x0) / n * .95, .16, hi2 - lo), jit=.02, rng=rng)
     k.box(((x0 + x1) / 2, yf - .5, H(s1, yf - .5) - .1), (x1 - x0, .3, .17), jit=.01, rng=rng); k.build()
@@ -260,7 +267,7 @@ def platform(x0, x1, yf, yb, s0, s1, foot_s):
         for q in (.28, .55): g.box((x, yf, H(foot_s + (s0 - foot_s) * q, yf)), (.42, .42, .16))
     g.build()
     for i, x in enumerate((x0 + 2.0, (x0 + x1) / 2, x1 - 2.0)):
-        if state and i == 0 or state == 2 and i == 2: continue
+        if state and i == 0 or state >= 2 and i == 2: continue
         y, z = yf - .62, H((s0 + s1) / 2 + .02, yf - .6); r = .62; f = Kit("rundschild", FA if i != 1 else FB, .03)
         o = mesh("rundschild", [(x, y - .16, z)] + [(x + r * math.cos(j * math.tau / 28), y, z + r * math.sin(j * math.tau / 28)) for j in range(28)], [(0, 1 + (j + 1) % 28, 1 + j) for j in range(28)], FA if i != 1 else FB, True)
         e = Kit("schildrand", IR, .01)
@@ -270,14 +277,14 @@ def platform(x0, x1, yf, yb, s0, s1, foot_s):
 
 def hoarding(x0, x1, y, s0, s1, d=1.0):
     """Hölzerner Wehrgang über dem Tor mit eigenem Schindeldach."""
-    k = Kit("hurde", WB if state == 2 else WD, .02); n = round((x1 - x0) / .42); yv = y - d; hi = s1 - .78
+    k = Kit("hurde", WB if state >= 2 else WD, .02); n = round((x1 - x0) / .42); yv = y - d; hi = s1 - .78
     for i in range(n):
         x = x0 + (i + .5) * (x1 - x0) / n; a, b = H(s0, yv), H(hi, yv)
         if gone((x, yv + .6, (a + b) / 2)): continue
         if i % 3 == 1: k.box((x, yv, a + .22), ((x1 - x0) / n * .95, .12, .44), jit=.015, rng=rng); k.box((x, yv, b - .1), ((x1 - x0) / n * .95, .12, .2), jit=.015, rng=rng); k.box((x, yv + .5, (a + b) / 2), (.4, .05, b - a), rng=rng)
         else: k.box((x, yv, (a + b) / 2), ((x1 - x0) / n * .95, .12, b - a), jit=.015, rng=rng)
         if i % 2 == 0: k.beam((x, y, a - .75), (x, yv + .1, a), .17)
-    k.beam((x0, yv - .04, H(s0, yv) + .02), (x1, yv - .04, H(s0, yv) + .02), .2); k.build(); t = Kit("hurdendach", TL, .012); w = Kit("hurdensparren", WB if state == 2 else WD, .02)
+    k.beam((x0, yv - .04, H(s0, yv) + .02), (x1, yv - .04, H(s0, yv) + .02), .2); k.build(); t = Kit("hurdendach", TL, .012); w = Kit("hurdensparren", WB if state >= 2 else WD, .02)
     z0, z1 = H(hi - .08, yv - .4), H(s1, y + .5); L = math.hypot(y + .5 - yv + .4, z1 - z0); sl = math.atan2(z1 - z0, y + .5 - yv + .4); m = round((x1 - x0 + .2) / .4)
     for j in range(int(L / .33) + 1):
         q = min(.98, j * .33 / L)
@@ -313,28 +320,53 @@ def foot(x0, x1, y, big=1.0):
         r = (.22 + .75 * rng.random() ** 2.4) * big; x = min(max(rng.uniform(x0, x1), x0 + r * .8), x1 - r * .8); boulder(v, f, (x, y + rng.uniform(-1.0, .4), -r * .55 + rng.uniform(-.3, .0)), r, rng, .62, 3, .55)
     mesh("fels", v, f, stone("felsfuss%d" % (y * 10), (.25, .24, .225), (.075, .073, .07), moss=.9, bricks=False), False)
 
-# Palas: rechteckig, Schieferdach mit First quer zum Blick, runder Eckturm
-block("palas", -11.55, -2.3, .6, 5.6, 8.7, .8, 5); gable(-10.1, -2.4, .6, 3.1, 8.6, 13.8, dormers=((-7.6, 10.7), (-4.6, 10.7)))
-band(-9.4, -2.8, .55, 8.35); band(-9.4, -2.8, .55, 3.1)
-for x in (-8.15, -6.0, -3.9): window(x, .6, 5.75, .85, 2.7)
-for x in (-9.2, -7.08, -4.95): buttress(x, .6, .7, 7.4, 1.0)
-slits(0, .6, [(-8.15, 1.7, 0), (-6.0, 1.7, 0), (-3.9, 1.7, 0)])
-turret(-10.55, .9, 1.27, 0, 13.8, 1, slit=[(0, 10.4, 1), (.1, 6.4, 0), (-.1, 3.0, 0)])
-# Bergfried: Wehrgang mit Konsolen, zwei Ecktürmchen, dazwischen das Dach der Türmerstube
-block("bergfried", -2.85, 3.45, -1.2, 4.4, 17.6, 1.1, 8); parapet(-3.0, 3.6, -1.65, 4.0, 17.3, 19.2)
-block("tuermerstube", -2.0, 2.6, .6, 3.6, 19.4, .5, 9, True); gable(-2.35, 2.95, .6, 2.2, 18.9, 21.8, .3)
-turret(-2.05, -.75, .97, 17.2, 21.8, 11, True); turret(2.65, -.75, .97, 17.2, 21.8, 12, True)
-band(-2.85, 3.45, -1.25, 12.0); window(.3, -1.2, 14.4, .95, 2.0); window(-1.75, -1.2, 14.2, .5, 1.1); window(2.35, -1.2, 14.2, .5, 1.1); slits(0, -1.2, [ (-1.7, 9.6, 1), (2.3, 9.6, 1)])
-crest(.3, -1.25, 9.7, 1.0)
-# Wehrmauer mit Tor und rundem Eckturm
-curtain(-2.2, 10.9, -3.7, -1.5, 5.1, 5.4, 3.0, 3.75); hoarding(3.6, 7.2, -4.1, 4.55, 6.4); parapet(-2.2, 9.2, -4.0, -1.7, 4.75, 6.4)
-turret(10.3, -2.75, 1.3, 0, 6.4, 13, slit=[(0, 2.9, 1)])
-for x in (-1.5, 1.35, 3.1, 7.7): buttress(x, -3.7, .85, 3.9)
-slits(0, -3.7, [(-.1, 2.6, 1), (2.2, 2.6, 0), (8.6, 2.6, 0)])
-platform(4.8, 12.0, -3.0, -.6, 14.6, 16.4, 5.4)
-ivy(-10.6, -.35, 5.6, .42, 21); ivy(9.0, -3.75, 3.3, .42, 22); ivy(-2.0, -3.75, 3.8, .3, 23)
-foot(-11.8, -2.0, -.7); foot(-11.8, -1.6, -1.6, 1.25); foot(-2.4, 11.9, -4.3); foot(-2.6, 11.9, -5.2, 1.25)
-if state: rubble([(8.6, -4.6, 1.9, 1.1, 40), (-6.6, -.6, 2.0, .9, 34), (-1.0, -4.6, 1.2, .7, 18)])
-if state > 1: rubble([(2.4, -4.7, 3.2, 2.2, 120), (-7.8, -.7, 3.2, 2.0, 110), (8.8, -4.7, 2.4, 1.7, 70)])
+def ruin():
+    """Nach dem Einsturz: Mauerstümpfe, Schutthaufen, verkohlte Balken und Dachziegel."""
+    block("palas", -11.55, -2.3, .6, 5.6, 7.0, .8, 5, False); block("bergfried", -2.85, 3.45, -1.2, 4.4, 9.2, 1.1, 8, False)
+    curtain(-2.2, 10.9, -3.7, -1.5, 5.1, 5.4, 3.0, 3.75)
+    for x in (-8.15, -6.0): buttress(x, .6, .7, 2.2, 1.0)
+    for x in (-1.5, 1.35, 3.1, 7.7): buttress(x, -3.7, .85, 2.4)
+    ivy(-10.6, -.35, 3.4, .42, 21); ivy(9.0, -3.75, 2.2, .42, 22)
+    foot(-11.8, -2.0, -.7); foot(-11.8, -1.6, -1.6, 1.25); foot(-2.4, 11.9, -4.3); foot(-2.6, 11.9, -5.2, 1.25)
+    piles = [(-6.8, -.9, 3.9, 2.5, 230), (-3.4, -1.6, 2.6, 2.2, 120), (.8, -4.7, 3.4, 2.9, 240), (5.6, -4.8, 3.4, 2.1, 200), (9.0, -4.7, 2.4, 1.6, 90), (-6.0, 3.2, 4.0, 3.4, 160), (.8, 1.6, 3.0, 4.2, 160)]
+    rubble(piles)
+    t = Kit("ziegelbruch", TL, .012); w = Kit("truemmerbalken", WB, .03)
+    for x, y, r, h, n in piles:
+        for _ in range(int(n * .75)):   # Dachziegel obenauf
+            a, q = rng.uniform(0, 6.28), rng.random() ** .6; z = h * (1 - q) ** 1.1 + rng.uniform(.12, .4)
+            t.box((x + r * q * math.cos(a), y + r * .55 * q * math.sin(a), z), (.42, .56, .07), Euler3(rng), .012, rng)
+        for _ in range(max(2, n // 45)):
+            a = rng.uniform(.2, 2.9); L = rng.uniform(2.0, 4.2); c = Vector((x + rng.uniform(-r, r) * .5, y - r * .1, h * .62)); d = Vector((math.cos(a), rng.uniform(-.3, .3), abs(math.sin(a)) * .9 + .1)).normalized() * L
+            w.beam(c - d * .2, c + d * .6, .24)
+    t.build(); w.build()
 
+def Euler3(g): return Matrix.Rotation(g.uniform(-.7, .7), 3, "X") @ Matrix.Rotation(g.uniform(-.5, .5), 3, "Y") @ Matrix.Rotation(g.uniform(0, 3.1), 3, "Z")
+
+def castle():
+    # Palas: rechteckig, Schieferdach mit First quer zum Blick, runder Eckturm
+    block("palas", -11.55, -2.3, .6, 5.6, 8.7, .8, 5); gable(-10.1, -2.4, .6, 3.1, 8.6, 13.8, dormers=((-7.6, 10.7), (-4.6, 10.7)))
+    band(-9.4, -2.8, .55, 8.35); band(-9.4, -2.8, .55, 3.1)
+    for x in (-8.15, -6.0, -3.9): window(x, .6, 5.75, .85, 2.7)
+    for x in (-9.2, -7.08, -4.95): buttress(x, .6, .7, 7.4, 1.0)
+    slits(0, .6, [(-8.15, 1.7, 0), (-6.0, 1.7, 0), (-3.9, 1.7, 0)])
+    turret(-10.55, .9, 1.27, 0, 13.8, 1, slit=[(0, 10.4, 1), (.1, 6.4, 0), (-.1, 3.0, 0)])
+    # Bergfried: Wehrgang mit Konsolen, zwei Ecktürmchen, dazwischen das Dach der Türmerstube
+    block("bergfried", -2.85, 3.45, -1.2, 4.4, 17.6, 1.1, 8); parapet(-3.0, 3.6, -1.65, 4.0, 17.3, 19.2)
+    block("tuermerstube", -2.0, 2.6, .6, 3.6, 19.4, .5, 9, True); gable(-2.35, 2.95, .6, 2.2, 18.9, 21.8, .3)
+    turret(-2.05, -.75, .97, 17.2, 21.8, 11, True); turret(2.65, -.75, .97, 17.2, 21.8, 12, True)
+    band(-2.85, 3.45, -1.25, 12.0); window(.3, -1.2, 14.4, .95, 2.0); window(-1.75, -1.2, 14.2, .5, 1.1); window(2.35, -1.2, 14.2, .5, 1.1); slits(0, -1.2, [ (-1.7, 9.6, 1), (2.3, 9.6, 1)])
+    crest(.3, -1.25, 9.7, 1.0)
+    # Wehrmauer mit Tor und rundem Eckturm
+    curtain(-2.2, 10.9, -3.7, -1.5, 5.1, 5.4, 3.0, 3.75); hoarding(3.6, 7.2, -4.1, 4.55, 6.4); parapet(-2.2, 9.2, -4.0, -1.7, 4.75, 6.4)
+    turret(10.3, -2.75, 1.3, 0, 6.4, 13, slit=[(0, 2.9, 1)])
+    for x in (-1.5, 1.35, 3.1, 7.7): buttress(x, -3.7, .85, 3.9)
+    slits(0, -3.7, [(-.1, 2.6, 1), (2.2, 2.6, 0), (8.6, 2.6, 0)])
+    platform(4.8, 12.0, -3.0, -.6, 14.6, 16.4, 5.4)
+    ivy(-10.6, -.35, 5.6, .42, 21); ivy(9.0, -3.75, 3.3, .42, 22); ivy(-2.0, -3.75, 3.8, .3, 23)
+    foot(-11.8, -2.0, -.7); foot(-11.8, -1.6, -1.6, 1.25); foot(-2.4, 11.9, -4.3); foot(-2.6, 11.9, -5.2, 1.25)
+    if state: rubble([(8.6, -4.6, 1.9, 1.1, 40), (-6.6, -.6, 2.0, .9, 34), (-1.0, -4.6, 1.2, .7, 18)])
+    if state > 1: rubble([(2.4, -4.7, 3.2, 2.2, 120), (-7.8, -.7, 3.2, 2.0, 110), (8.8, -4.7, 2.4, 1.7, 70)])
+
+if state == 3: ruin()
+else: castle()
 camera(-13.0, 13.0, -2.5, 23.5, px); render(f"{out}/burg_{who}_{state}.png")

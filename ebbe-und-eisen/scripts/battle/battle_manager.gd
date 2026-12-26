@@ -54,7 +54,7 @@ func _ready() -> void:
 	roster = ProgressionManager.unlocked_units() if cfg["mode"] != "frei" else GameData.units.keys()
 	hd = GameData.environments[level["env"]].get("hd", false)
 	if hd:
-		weapons = ["bolzen", "faecher", "glutampel", "muehlstein"]
+		weapons = HdArt.WEAPONS.duplicate()
 		roster = HdArt.units()
 		for k: String in level["units"].keys():
 			if not k in roster:

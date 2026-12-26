@@ -1,6 +1,8 @@
 extends Node
 ## Automatischer Spieler: kauft, zielt und schießt wie ein Mensch und prüft dabei jeden Rechenschritt auf Fehler.
 ## godot --headless --path . res://tests/spiel.tscn -- masse <teil> <teile>   viele ganze Gefechte in allen Spielarten
+## godot --fixed-fps 60 --path . res://tests/spiel.tscn -- waffen <ordner>   jede Fähigkeit im Flug und beim Einschlag
+## godot --fixed-fps 60 --path . res://tests/spiel.tscn -- ende <ordner>   Bilder vom Einsturz beider Burgen und von beiden Ergebnisfenstern
 ## godot --fixed-fps 30 --write-movie film.avi --path . res://tests/spiel.tscn -- film <nummer>   ein Spiel vom Menü bis zum Ergebnis,
 ## bedient über echte Tipp- und Ziehbewegungen, mit Ton
 var probleme := {}
@@ -29,6 +31,12 @@ func _ready() -> void:
 	SaveManager.data["settings"]["music"] = 0.0
 	SaveManager.data["settings"]["sfx"] = 0.0
 	var a := OS.get_cmdline_user_args()
+	if a[0] == "waffen":
+		_waffen(a[1])
+		return
+	if a[0] == "ende":
+		_ende(a[1])
+		return
 	if a[0] == "film":
 		_film(int(a[1]))
 		return
@@ -89,6 +97,7 @@ func _film(sd: int) -> void:
 		return
 	b.rng.seed = sd
 	var bot := Bot.new(b, sd)
+	bot.siege = true
 	var shown := false
 	var t0 := b.elapsed
 	while not b.over and b.elapsed < 200.0:
@@ -117,7 +126,7 @@ func _film(sd: int) -> void:
 				bot.buys += 1
 				if b.economy.taler > before - b.cost_of(p[1]) + 12.0:
 					print("PROBLEM Kauf über den Knopf ohne Wirkung: ", p[1], " Taler ", before, " → ", b.economy.taler)
-			elif b.selected != p[1]:
+			elif not GameData.weapons[p[1]].get("ability", false) and b.selected != p[1]:
 				print("PROBLEM Waffenknopf ohne Wirkung: ", p[1])
 	print("FILM Gefecht %d: %s nach %.0f s, Burgen %.0f / %.0f, %d Schüsse, %d Käufe" % [sd, b.win_reason, b.elapsed, b.forts[0].hp, b.forts[1].hp, bot.shots, bot.buys])
 	await _sec(5.5)
@@ -127,6 +136,90 @@ func _film(sd: int) -> void:
 	await _sec(1.2)
 	print("FILM Ende in Szene ", get_tree().current_scene.name)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveManager.path))
+	get_tree().quit()
+
+
+func _bild(datei: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	for i in 3:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(datei)
+	RenderingServer.render_loop_enabled = false
+
+
+func _waffen(ordner: String) -> void:
+	DirAccess.make_dir_recursive_absolute(ordner)
+	RenderingServer.render_loop_enabled = false   # nur für die Bilder zeichnen; braucht --fixed-fps
+	for id: String in HdArt.WEAPONS:
+		GameManager.battle_config = {"mode": "frei", "env": "rotfels", "difficulty": "ruhig"}
+		seed(4)
+		var b: BattleManager = load("res://scenes/battle/battle.tscn").instantiate()
+		b.manual = true
+		add_child(b)
+		b.rng.seed = 4
+		b.wind = 0.0
+		b.economy.taler = 400
+		for x: float in [0.0, 46.0, 92.0]:
+			b.spawn_unit("schwert", 1).position.x = 640.0 + x
+		if id == "maurer":
+			b.forts[0].hp = b.forts[0].max_hp * 0.5
+		for i in 20:
+			b.step(1.0 / 60.0)
+		b.hud._note_t = 0.0
+		var knopf := _find(b, func(c: Node) -> bool: return c is HdHud.Round and c.id == id)
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = true
+		knopf._gui_input(e)
+		if id != "maurer":
+			if not b.fire(Ballistics.aim(b.forts[0].launcher_pos(), Vector2(650, 540), b.wind)):
+				print("PROBLEM %s schießt nicht" % id)
+			for i in 40:
+				b.step(1.0 / 60.0)
+			await _bild("%s/%s_1.png" % [ordner, id])
+			while b.projectiles.any(func(p: Projectile) -> bool: return p.team == 0 and p.stuck <= 0.0 and not p.rolling):
+				b.step(1.0 / 60.0)
+			for i in 10:
+				b.step(1.0 / 60.0)
+			await _bild("%s/%s_2.png" % [ordner, id])
+		else:
+			for i in 60:
+				b.step(1.0 / 60.0)
+			await _bild("%s/%s_1.png" % [ordner, id])
+			for i in 330:
+				b.step(1.0 / 60.0)
+			await _bild("%s/%s_2.png" % [ordner, id])
+		b.free()
+	get_tree().quit()
+
+
+func _ende(ordner: String) -> void:
+	DirAccess.make_dir_recursive_absolute(ordner)
+	RenderingServer.render_loop_enabled = false   # nur für die Bilder zeichnen; braucht --fixed-fps
+	for verlierer in [1, 0]:
+		GameManager.battle_config = {"mode": "frei", "env": "rotfels", "difficulty": "ruhig"}
+		seed(4)
+		var b: BattleManager = load("res://scenes/battle/battle.tscn").instantiate()
+		add_child(b)
+		for id: String in ["schwert", "reiter", "axt", "bogen"]:
+			b.spawn_unit(id, 0)
+			b.spawn_unit(id, 1)
+		await _sec(3.0)
+		var f: Fortress = b.forts[verlierer]
+		f.hp = f.max_hp * 0.3
+		await _sec(1.0)
+		f.hit(f.max_hp, f.position + Vector2(60 * f.scale.x, -120))
+		var t := 0.0
+		for z: float in [0.1, 0.5, 1.0, 1.8, 3.0, 5.0]:
+			await _sec(z - t)
+			t = z
+			RenderingServer.render_loop_enabled = true
+			for i in 4:
+				await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/ende_%d_%d.png" % [ordner, verlierer, int(z * 10)])
+			RenderingServer.render_loop_enabled = false
+		b.free()
 	get_tree().quit()
 
 
@@ -341,6 +434,7 @@ class Bot:
 	var b: BattleManager
 	var rng := RandomNumberGenerator.new()
 	var wait := 1.0
+	var siege := false   # im Film: Burg niederschießen, statt die Laterne zu rauben
 	var shots := 0
 	var buys := 0
 
@@ -355,10 +449,12 @@ class Bot:
 			if u.team == 0 and not u.dead:
 				have[u.id] = int(have.get(u.id, 0)) + 1
 		var wish: Array = b.roster.duplicate()
+		if siege and b.forts.size() > 1 and b.forts[1].hp < b.forts[1].max_hp * 0.56:
+			wish.erase("schwert")
 		wish.sort_custom(func(x: String, y: String) -> bool: return int(have.get(x, 0)) * 1000 - b.cost_of(x) < int(have.get(y, 0)) * 1000 - b.cost_of(y))
 		var foe := b.most_advanced(1)
 		var danger: bool = foe != null and absf(foe.position.x - b.forts[0].position.x) < 420.0
-		if danger and b.is_ready("schwert") and rng.randf() < 0.5:
+		if danger and "schwert" in wish and b.is_ready("schwert") and rng.randf() < 0.5:
 			return ["kaufen", "schwert"]
 		if not wish.is_empty() and b.is_ready(wish[0]):
 			return ["kaufen", wish[0]]

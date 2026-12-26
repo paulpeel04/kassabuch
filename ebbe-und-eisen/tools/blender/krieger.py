@@ -186,6 +186,9 @@ def build(name, i, n, ziel):
         return rings(R, mat, n)
     if kind == "reiter":
         hz = ross.gang(name, i * 10 / n if name in ("hieb", "tod") else i, n); RP = ross.pferd(dict(rings=rings, loft=loft, ball=ball, bar=bar, ribbon=ribbon, tufts=tufts, add=add, kbox=kbox), hz, team, var, (CO, C2, LE, DL, BR, ST, MAIL, FU)); hparts, parts = parts, []; hroot, root = root, link(bpy.data.objects.new("reiter", None))
+        if os.environ.get("NUR_PFERD"):   # silbernes Pferd für den Knopf (tools/knoepfe.py)
+            bpy.context.view_layer.update(); bpy.context.view_layer.material_override = plain("silber", (.62, .62, .62), .42, .55)
+            camera(-1.45, 1.45, -.15, 2.35, 200, 0); render(f"{out}/pferd_{name}_{i}.png"); os._exit(0)
         off = sm((i * 10 / n - 1.8) / 4.2) if name == "tod" else 0.; P["pel"] = (lerp(RP["seat"].x - .01, P["pel"][0], off), lerp(RP["seat"].z + .045, P["pel"][1], off)); P["lean"] -= hz["pi"] * .5 * (1 - off)
     # -- Gerüst: vorn = +x, linke Körperseite = +y
     lean, tw = P["lean"], P["tw"]; up = V((math.sin(lean), 0, math.cos(lean))); fw = V((up.z, 0, -up.x)); pel = V((P["pel"][0], 0, P["pel"][1])); Y = V((0, 1, 0))

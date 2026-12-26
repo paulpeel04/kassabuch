@@ -19,6 +19,12 @@ func splash(at: Vector2, n: int) -> void:
 	for i in n:
 		_add(at, Vector2(randf_range(-60, 60), randf_range(-190, -70)), 0.6, randf_range(1.5, 3.5), Color("#e9fbf5"), "drop")
 
+## Ausbesserung der Burg: heller Mörtelstaub und ein paar Splitter
+func mend(at: Vector2, col: Color) -> void:
+	_add(at, Vector2(randf_range(-12, 12), -16), 0.7, 7.0, Color("#e9dfc8"), "smoke")
+	for i in 2:
+		_add(at, Vector2(randf_range(-40, 40), randf_range(-70, -20)), 0.5, 2.6, col.lightened(0.25), "scrap")
+
 func smoke(at: Vector2, n: int, col := Color("#6a6468")) -> void:
 	for i in n:
 		_add(at + Vector2(randf_range(-14, 14), randf_range(-8, 8)), Vector2(randf_range(-22, 22), randf_range(-58, -18)), randf_range(0.9, 1.9), randf_range(8, 18), col, "smoke")
