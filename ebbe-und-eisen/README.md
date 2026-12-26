@@ -44,6 +44,8 @@ godot --headless --path . res://tests/tests.tscn
 godot --headless --path . res://tests/tests.tscn -- balance rau
 tools/regelvergleich.sh godot   # Kampfregeln gegen die erste Fassung, jeder Rechenschritt
 godot --headless --path . res://tests/spiel.tscn -- masse 0 4   # automatischer Spieler, Teil 0 von 4
+godot --headless --path . res://tests/leistung.tscn -- katapult   # ohne Zusatz: Bilder je Sekunde, Teil für Teil
+godot --fixed-fps 60 --path . res://tests/bild.tscn -- <datei.png>   # ruhiges Standbild für Bildvergleiche
 godot --headless --path . res://tests/trefferflaechen.tscn -- 0   # Schüsse gegen das Burgbild, Bauzustand 0
 godot --fixed-fps 60 --path . res://tests/trefferflaechen.tscn -- bilder <ordner>
 godot --fixed-fps 60 --path . res://tests/spiel.tscn -- waffen <ordner>   # jede Fähigkeit im Bild; ende: Burgeinsturz
@@ -65,7 +67,7 @@ Im Hauptmenü „Neue Grafik testen“. Die Umgebung `rotfels` in `data/environm
 - Vergleichsbilder: `godot --fixed-fps 60 --path . res://tests/szene.tscn -- <ordner>`
 - Der dritte runde Knopf oben links schaltet nur zum Testen die Schadenszustände durch.
 - Schrift Cinzel: SIL Open Font License, siehe `assets/fonts/LIZENZ_Cinzel_OFL.txt`.
-- Fußtruppen: `tools/blender/krieger.py <schwert|bogen|axt|reiter> <team> <variante> <ordner>` rendert die Einzelbilder, `tools/blender/bogen.py` packt sie dicht und schreibt die Lage nach `data/figuren.json`. Jede Seite hat drei Aussehen je Truppe.
+- Fußtruppen: `tools/blender/krieger.py <schwert|bogen|axt|reiter> <team> <variante> <ordner>` rendert die Einzelbilder, `tools/blender/bogen.py` packt sie dicht und schreibt die Lage nach `data/figuren.json`, danach verkleinert `tools/verkleinern.py` die Bögen. Jede Seite hat drei Aussehen je Truppe.
 - Schwertkämpfer: 62 Bilder je Aussehen (Stehen 10, Laufen 16, Angriff 16, Treffer 6, Tod 14). Aufteilung: `ANIM` in `scripts/art/hd_art.gd`; der Schaden fällt auf die Mitte des Angriffs.
 - Bogenschütze (70 Bilder), Axtkämpfer (66) und Reiter (62, Pferd in `tools/blender/pferd.py`) nutzen denselben Aufbau. Knopfreihenfolge: `UNITS`; Truppen ohne fertige Bilder blendet `HdArt.units()` aus.
 - Katapult: `tools/blender/katapult.py`, 68 Bilder je Seite, Räder als eigene Ebene (`catapult_frame` in `scripts/art/hd_art.gd`). Reiter und Katapult werden mit 90 statt 105 Bildpunkten je Meter gerendert (`ZOOM`).

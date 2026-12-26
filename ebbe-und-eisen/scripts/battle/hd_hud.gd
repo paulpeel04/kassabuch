@@ -17,6 +17,9 @@ static func words(ci: CanvasItem, at: Vector2, w: float, t: String, size: int, c
 static func wedge(ci: CanvasItem, t: Texture2D, c: Vector2, r: float, from: float, to: float, col := Color.WHITE) -> void:
 	if to - from < 0.002:
 		return
+	if from <= 0.0 and to >= 0.998:   # voller Kreis: ein einfaches Rechteck lässt sich viel schneller zeichnen
+		ci.draw_texture_rect(t, Rect2(c.x - r, c.y - r, r * 2.0, r * 2.0), false, col)
+		return
 	var n := maxi(3, int(48 * (to - from)))
 	var p := PackedVector2Array([c])
 	var uv := PackedVector2Array([Vector2(0.5, 0.5)])
@@ -24,11 +27,6 @@ static func wedge(ci: CanvasItem, t: Texture2D, c: Vector2, r: float, from: floa
 		var d := Vector2.from_angle(-PI * 0.5 + TAU * lerpf(from, to, float(i) / n))
 		p.append(c + d * r)
 		uv.append(Vector2(0.5, 0.5) + d * 0.5)
-	if to - from > 0.998:
-		p.remove_at(0)
-		uv.remove_at(0)
-		p.remove_at(p.size() - 1)
-		uv.remove_at(uv.size() - 1)
 	ci.draw_colored_polygon(p, col, uv, t)
 
 static func pie(ci: CanvasItem, c: Vector2, r: float, from: float, to: float, col: Color) -> void:
@@ -63,6 +61,9 @@ class Bar extends Control:
 	var _tip_x := 0.0
 	var _tip_t := 0.0
 	var _tip_bad := false
+	var sheet := Sheet.new()
+	var prices := Prices.new()
+	var _glow := false
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -74,6 +75,10 @@ class Bar extends Control:
 			_put(battle.weapons[i], i, str(i + 1))
 		for i in battle.roster.size():
 			_put(battle.roster[i], 14 - battle.roster.size() + i, keys[i])
+		sheet.ids = battle.weapons + battle.roster
+		add_child(sheet)
+		prices.bar = self
+		add_child(prices)
 		resized.connect(_arrange)
 		_arrange()
 
@@ -84,14 +89,23 @@ class Bar extends Control:
 		r.hotkey = key
 		r.slot = slot
 		r.bar = self
+		r.nr = rounds().size()
 		add_child(r)
+
+	func rounds() -> Array:
+		return get_children().filter(func(q: Node) -> bool: return q is Round)
 
 	func _arrange() -> void:
 		var k := (size.x - 2.0 * side) / WIDE
-		for r: Round in get_children():
+		var px := get_viewport().get_screen_transform().get_scale().x if is_inside_tree() else 1.0
+		sheet.paint(36.5 * k, px)
+		for r: Round in rounds():
 			r.r = 36.5 * k
 			r.size = Vector2(84.85 * k, 90.0 * k)
-			r.position = Vector2(side + (48.0 + 84.85 * r.slot) * k, size.y - 53.0 * k) - Vector2(r.size.x * 0.5, 45.0 * k)
+			r.position = Vector2(side + (48.0 + 84.85 * r.slot) * k, size.y - 53.0 * k) - r.size * 0.5
+			r.queue_redraw()
+		prices.size = size
+		prices.queue_redraw()
 
 	func tell(from: Round, t: String, bad := false) -> void:
 		_tip = t
@@ -100,12 +114,19 @@ class Bar extends Control:
 		_tip_t = 1.7
 
 	func _process(dt: float) -> void:
-		if _tip_t > 0.0:
+		if absf(sheet.scale_px - get_viewport().get_screen_transform().get_scale().x) > 0.001:
+			_arrange()   # andere Bildschirmauflösung bei gleicher Größe
+		var glow := rounds().any(func(q: Round) -> bool: return q.flash > 0.0)
+		if _tip_t > 0.0 or glow or _glow:
 			_tip_t -= dt
 			queue_redraw()
+		_glow = glow
 
-	## Name und Preis kurz über dem berührten Knopf
+	## Schein beim Fertigladen, darüber Name und Preis kurz über dem berührten Knopf
 	func _draw() -> void:
+		for q: Round in rounds():
+			if q.flash > 0.0:
+				HdHud.wedge(self, HdArt.tex("rauch"), q.position + q.size * 0.5, q.r * 1.5, 0, 1, Color(1.0, 0.86, 0.40, 0.75 * q.flash))
 		if _tip_t <= 0.0:
 			return
 		var k := (size.x - 2.0 * side) / WIDE
@@ -115,18 +136,90 @@ class Bar extends Control:
 		HdHud.words(self, Vector2(x, size.y - 102.0 * k), w, _tip, int(17 * k), Color(Color("#ff9a7c") if _tip_bad else Color("#f3e3b4"), a))
 
 
+## Alle Knöpfe in allen Zuständen, einmal in Bildschirmauflösung gezeichnet. Die Leiste zeigt nur noch Ausschnitte davon;
+## so kostet sie einen statt über hundert Zeichenaufrufe je Bild.
+class Sheet extends SubViewport:
+	## Zeilen: silbern, gewählt (golden), zu teuer, gewählt und zu teuer; danach dieselben vier mit goldenem Reif
+	const ROWS := 9
+	var ids := []
+	var cell := 0
+	var r := 0.0
+	var scale_px := 0.0
+	var _painter := Painter.new()
+
+	class Painter extends Node2D:
+		var sheet: Sheet
+		func _draw() -> void:
+			for i in sheet.ids.size():
+				for row in 8:
+					var c := (Vector2(i, row) + Vector2(0.5, 0.5)) * sheet.cell
+					# Silbern, das gewählte Geschoss golden
+					var col := Color(1.12, 0.90, 0.32) if row % 2 == 1 else Color(1.06, 1.06, 1.06)
+					if row % 4 >= 2:
+						col = Color(col.r * 0.45, col.g * 0.45, col.b * 0.45)
+					HdHud.button(self, c, sheet.r, 1.0)
+					HdHud.wedge(self, HdArt.tex("symbol_" + sheet.ids[i]), c, sheet.r * 0.76, 0, 1, col)
+					HdHud.rim(self, c, sheet.r, 1.0 if row >= 4 else 0.0)
+			HdHud.wedge(self, HdArt.tex("ring_bereit"), Vector2(0.5, 8.5) * sheet.cell, sheet.r, 0, 1)
+
+	func _init() -> void:
+		transparent_bg = true
+		disable_3d = true
+		render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_painter.sheet = self
+		_painter.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		add_child(_painter)
+
+	func paint(radius: float, px: float) -> void:
+		scale_px = px
+		r = radius * px
+		cell = int(ceilf(r * 1.3)) * 2
+		size = Vector2i(cell * ids.size(), cell * ROWS)
+		_painter.queue_redraw()
+		render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## Kleine Zahl unten rechts an den Truppen wie in der Vorlage: der Preis
+class Prices extends Control:
+	var bar: Bar
+	var _seen := []
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(_dt: float) -> void:
+		var now := bar.rounds().map(func(q: Round) -> bool: return q.rich)
+		if now != _seen:
+			_seen = now
+			queue_redraw()
+
+	func _draw() -> void:
+		for q: Round in bar.rounds():
+			if GameData.units.has(q.id):
+				var c := q.position + q.size * 0.5
+				HdHud.words(self, Vector2(c.x + q.r * 1.13 - 80.0, c.y + q.r), 80.0, str(bar.battle.cost_of(q.id)), int(q.r * 0.42), Color("#eeb27c") if q.rich else Color("#d8674e"), HORIZONTAL_ALIGNMENT_RIGHT)
+
+
 class Round extends Control:
 	var id := ""
 	var battle: BattleManager
 	var bar: Bar
 	var hotkey := ""
 	var slot := 0
+	var nr := 0
 	var r := 44.0
-	var _flash := 0.0
-	var _was := 1.0
+	var flash := 0.0
+	var rich := true
+	var _ready_share := 1.0
+	var _seen := []
+	static var _blend: CanvasItemMaterial
 
 	func _init() -> void:
-		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		if _blend == null:
+			_blend = CanvasItemMaterial.new()
+			_blend.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+		material = _blend
 
 	func _gui_input(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
@@ -144,27 +237,37 @@ class Round extends Control:
 			accept_event()
 
 	func _process(dt: float) -> void:
-		_flash = move_toward(_flash, 0.0, dt * 2.2)
-		queue_redraw()
+		var ready := 1.0 - clampf(battle.cooldowns[id] / battle.cooldown_of(id), 0.0, 1.0)
+		flash = 1.0 if ready >= 1.0 and _ready_share < 1.0 else move_toward(flash, 0.0, dt * 2.2)
+		_ready_share = ready
+		rich = battle.economy.can_afford(battle.cost_of(id))
+		# Nur neu zeichnen, wenn sich etwas Sichtbares geändert hat
+		var now := [int(ready * 240.0), rich, battle.selected == id]
+		if now != _seen:
+			_seen = now
+			queue_redraw()
 
 	func _draw() -> void:
-		var ready := 1.0 - clampf(battle.cooldowns[id] / battle.cooldown_of(id), 0.0, 1.0)
-		if ready >= 1.0 and _was < 1.0:
-			_flash = 1.0
-		_was = ready
-		var cost := battle.cost_of(id)
-		var rich := battle.economy.can_afford(cost)
-		var c := size * 0.5
-		HdHud.button(self, c, r, ready, _flash)
-		# Silbern, das gewählte Geschoss golden
-		var col := Color(1.12, 0.90, 0.32) if battle.selected == id else Color(1.06, 1.06, 1.06)
-		if not rich:
-			col = Color(col.r * 0.45, col.g * 0.45, col.b * 0.45)
-		HdHud.wedge(self, HdArt.tex("symbol_" + id), c, r * 0.76, 0, 1, col)
-		HdHud.rim(self, c, r, ready if rich else 0.0)
-		if GameData.units.has(id):   # kleine Zahl unten rechts wie in der Vorlage: der Preis
-			var z := int(r * 0.42)
-			HdHud.words(self, Vector2(c.x + r * 1.13 - 80.0, c.y + r * 1.0), 80.0, str(cost), z, Color("#eeb27c") if rich else Color("#d8674e"), HORIZONTAL_ALIGNMENT_RIGHT)
+		var s := bar.sheet
+		if s.cell == 0:
+			return
+		var row := (1 if battle.selected == id else 0) + (0 if rich else 2)
+		var full := rich and _ready_share >= 0.998
+		var h := s.cell / s.scale_px
+		# Auf ganze Bildpunkte gelegt, damit die fertigen Knöpfe scharf bleiben
+		var c := ((position + size * 0.5) * s.scale_px).round() / s.scale_px - position.round()   # Godot rundet die Lage des Knopfes selbst
+		draw_texture_rect_region(s.get_texture(), Rect2(c.x - h * 0.5, c.y - h * 0.5, h, h), Rect2(nr * s.cell, (row + (4 if full else 0)) * s.cell, s.cell, s.cell))
+		if rich and not full and _ready_share > 0.004:
+			# Der goldene Reif wächst beim Nachladen im Uhrzeigersinn über den grauen
+			var n := maxi(3, int(48 * _ready_share))
+			var p := PackedVector2Array([c])
+			var mid := Vector2(0.5, 8.5) * s.cell
+			var uv := PackedVector2Array([mid / Vector2(s.size)])
+			for i in n + 1:
+				var d := Vector2.from_angle(-PI * 0.5 + TAU * _ready_share * float(i) / n) * r * 1.02
+				p.append(c + d)
+				uv.append((mid + d * s.scale_px) / Vector2(s.size))
+			draw_colored_polygon(p, Color.WHITE, uv, s.get_texture())
 
 
 class Menu extends Control:
@@ -209,9 +312,17 @@ class Gauges extends Control:
 	func _init() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
+	var _seen := []
+
 	func _process(dt: float) -> void:
+		var now := [size, battle.wind, battle.mirrored]
 		for i in battle.forts.size():
-			_shown[i] = move_toward(_shown[i], battle.forts[i].hp / battle.forts[i].max_hp, dt * 0.35)
+			var k: float = battle.forts[i].hp / battle.forts[i].max_hp
+			_shown[i] = move_toward(_shown[i], k, dt * 0.35)
+			now.append_array([k, _shown[i]])
+		if now != _seen:
+			_seen = now
+			queue_redraw()
 
 	func _life(c: Vector2, i: int, title: String, left: bool) -> void:
 		var f: Fortress = battle.forts[i]

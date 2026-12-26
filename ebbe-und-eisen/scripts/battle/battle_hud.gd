@@ -93,6 +93,7 @@ func _ready() -> void:
 		_note.add_theme_font_size_override("font_size", 40)
 	_note.offset_top = 128 if battle.hd else 108
 	_hint.offset_top = 172
+	add_child(Meter.new())
 	announce(battle.level["name"])
 
 func _card(id: String, key: String) -> Control:
@@ -136,7 +137,8 @@ func _process(dt: float) -> void:
 	_taler.text = "%d Taler" % int(battle.economy.taler)
 	_note_t -= dt
 	_note.modulate.a = clampf(_note_t, 0, 1)
-	_gauge.queue_redraw()
+	if not battle.hd:
+		_gauge.queue_redraw()
 	_hint.text = ""
 	if battle.cfg.get("level", "") == "l01" and battle.cfg["mode"] == "feldzug" and not battle.over:
 		var i := int(battle.elapsed / 9.0)
@@ -162,6 +164,9 @@ func toggle_pause() -> void:
 	if battle.hd:
 		v.add_child(UiKit.button("Trefferflächen ausblenden" if HitView.on else "Trefferflächen zeigen", func() -> void:
 			HitView.on = not HitView.on
+			toggle_pause()))
+		v.add_child(UiKit.button("Leistung ausblenden" if Meter.on else "Leistung anzeigen", func() -> void:
+			Meter.on = not Meter.on
 			toggle_pause()))
 	v.add_child(UiKit.button("Neu beginnen", func() -> void: GameManager.goto("battle")))
 	v.add_child(UiKit.button("Aufgeben", func() -> void: GameManager.goto("map" if battle.cfg["mode"] == "feldzug" else "menu")))

@@ -22,11 +22,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1d140e;color:#eadbb4;
 canvas{display:block;outline:none}
 #load,#turn{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;background:linear-gradient(#3d2a1c,#1d140e);padding:24px;box-sizing:border-box}
 #load b{font-size:44px}#bar{width:min(320px,70vw);height:12px;background:#0d0906}#bar i{display:block;height:100%;width:0;background:#c9922f}
+#gpu{max-width:560px;color:#ffb27a}
 #turn{display:none;background:#1d140eee}
 @media(orientation:portrait) and (max-width:700px){#turn{display:flex}}
 </style></head><body>
 <canvas id="canvas" tabindex="0"></canvas>
-<div id="load"><b>Ebbe &amp; Eisen</b><div id="bar"><i></i></div><span id="msg">Lädt …</span></div>
+<div id="load"><b>Ebbe &amp; Eisen</b><div id="bar"><i></i></div><span id="msg">Lädt …</span><small id="gpu"></small></div>
 <div id="turn"><b>Bitte drehe dein Handy quer</b><span>Das Spiel läuft im Querformat.</span></div>
 <script src="index.js"></script>
 <script>
@@ -47,10 +48,39 @@ window.fetch=async(u,o)=>{
   if(n.endsWith('index.pck')) return new Response(new Blob([await part('spiel.bin')]));
   return real(u,o);
 };
+// Schwache Geräte: Die Auflösung sinkt schrittweise, bis das Spiel flüssig läuft.
+const own=Object.getOwnPropertyDescriptor(window,'devicePixelRatio')||Object.getOwnPropertyDescriptor(Window.prototype,'devicePixelRatio');
+const native=()=>own&&own.get?own.get.call(window):1;
+let quality=1, running=false, t0=0, last=0, n=0, worst=0, slow=0, before=0, old=1, check=0, rest=0;
+try{Object.defineProperty(window,'devicePixelRatio',{configurable:true,get:()=>Math.min(native(),2560/Math.max(innerWidth,innerHeight,1))*quality});}catch(e){}
+const watch=t=>{
+  requestAnimationFrame(watch);
+  if(!running||document.hidden||!t0){t0=last=t;n=worst=0;return}
+  n++; worst=Math.max(worst,t-last); last=t;
+  if(t-t0<1500) return;
+  const fps=n*1000/(t-t0); t0=0;
+  if(worst>700) return;                       // Ladepause, sagt nichts über die Geschwindigkeit
+  if(check){                                  // Hat die letzte Senkung geholfen? Sonst zurück, z. B. wenn ein Stromsparmodus auf 30 Bilder begrenzt
+    if(--check===0&&fps<before*1.12){quality=old;rest=40;}
+    return;
+  }
+  if(rest>0){rest--;return}
+  slow=fps<40?slow+1:0;
+  if(slow>1&&quality>0.45){before=fps;old=quality;quality=Math.max(0.45,quality*Math.min(0.85,Math.max(0.6,Math.sqrt(fps/45))));slow=0;check=2;}
+};
+requestAnimationFrame(watch);
+// Ohne Grafikkarte rechnet der Prozessor jedes Bild: darauf hinweisen, denn das lässt sich im Browser abstellen.
+try{
+  const gl=document.createElement('canvas').getContext('webgl2'), x=gl&&gl.getExtension('WEBGL_debug_renderer_info');
+  const card=gl?String(gl.getParameter(x?x.UNMASKED_RENDERER_WEBGL:gl.RENDERER)):'';
+  window.ebbeKarte={name:card};
+  if(/swiftshader|llvmpipe|basic render|software/i.test(card)) document.getElementById('gpu').textContent='Dein Browser nutzt gerade keine Grafikkarte, das Spiel läuft deshalb langsamer. Abhilfe: in den Browser-Einstellungen unter „System“ die Hardwarebeschleunigung einschalten und den Browser neu starten.';
+  const lose=gl&&gl.getExtension('WEBGL_lose_context'); if(lose) lose.loseContext();
+}catch(e){}
 const fail=e=>{msg.textContent='Start nicht möglich: '+(e&&e.message||e)};
 try{
   const engine=new Engine({args:[],canvasResizePolicy:2,executable:'index',mainPack:'index.pck',focusCanvas:true,fileSizes:{'index.pck':@PCK,'index.wasm':@WASM},gdextensionLibs:[],ensureCrossOriginIsolationHeaders:false});
-  engine.startGame().then(()=>{document.getElementById('load').style.display='none'},fail);
+  engine.startGame().then(()=>{const hint=document.getElementById('gpu').textContent; setTimeout(()=>{document.getElementById('load').style.display='none';running=true},hint?3500:0)},fail);
 }catch(e){fail(e)}
 }
 </script></body></html>

@@ -517,5 +517,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			use_card(roster[j])
 		if e.keycode == KEY_F3:
 			HitView.on = not HitView.on
+		if e.keycode == KEY_F4:
+			Meter.on = not Meter.on
 		if e.keycode in [KEY_ESCAPE, KEY_SPACE]:
 			hud.toggle_pause()

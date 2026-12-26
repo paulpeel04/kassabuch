@@ -16,6 +16,15 @@ static func tex(n: String) -> Texture2D:
 		_cache[n] = load(DIR + n + ".png")
 	return _cache[n]
 
+## Alle Bilder, die im Gefecht vorkommen. Vorab geladen, damit keine neue Figur das Spiel anhält.
+static func missing() -> Array:
+	_load()
+	var all := []
+	for f: String in ResourceLoader.list_directory(DIR):
+		if f.ends_with(".png") and not _cache.has(f.get_basename()):
+			all.append(f.get_basename())
+	return all
+
 static func additive() -> CanvasItemMaterial:
 	if _add == null:
 		_add = CanvasItemMaterial.new()
@@ -216,6 +225,8 @@ const STRIDE := {"reiter": 0.473}
 const WHEEL := 23.9
 ## Reiter und Katapult sind wegen ihrer Größe mit 90 statt 105 Bildpunkten je Meter gerendert.
 const ZOOM := {"reiter": 105.0 / 90.0, "katapult": 105.0 / 90.0}
+## Die Truppenbögen sind auf zwei Drittel verkleinert (tools/verkleinern.py)
+const SHEET := 1.5
 static var _frames := {}
 static var _sharp: ShaderMaterial
 
@@ -259,7 +270,7 @@ static func sharp() -> ShaderMaterial:
 varying vec4 tint;
 void vertex(){ tint = COLOR; }
 void fragment(){
-	vec4 c = texture(TEXTURE, UV, -0.9);
+	vec4 c = texture(TEXTURE, UV, -0.6);
 	c.rgb = pow(c.rgb, vec3(0.86)) * 1.06;
 	COLOR = c * tint;
 }")
@@ -279,7 +290,7 @@ static func draw_fighter(ci: CanvasItem, at: Vector2, id: String, team: int, loo
 	_load()
 	var n := "%s_%d_%d" % [id, team, look]
 	var f: Array = _frames[n][i]
-	ci.draw_set_transform(at + Vector2(-2.6 * jolt, 0), -0.055 * jolt, Vector2(k, k))
+	ci.draw_set_transform(at + Vector2(-2.6 * jolt, 0), -0.055 * jolt, Vector2(k, k) * SHEET)
 	ci.draw_texture_rect_region(tex(n), Rect2(f[4], f[5], f[2], f[3]), Rect2(f[0], f[1], f[2], f[3]), Color(1, 1, 1, alpha))
 	ci.draw_set_transform(Vector2.ZERO)
 

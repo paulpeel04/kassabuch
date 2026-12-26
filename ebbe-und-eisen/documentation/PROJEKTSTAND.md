@@ -122,6 +122,27 @@ Dabei gefunden und behoben: Einsturz lag vor der Klippe, Truppen schwebten hinte
 | iPhone | ⬜ nicht auf einem echten Gerät geprüft, keine App |
 | Spielbalance nach der Grafikumstellung | ⬜ nicht neu ausgewertet |
 
+### Geschwindigkeit
+
+Anlass: Auf dem Laptop des Auftraggebers ruckelte das Spiel stark, und das Katapult schien nie zu schießen. Nachgestellt im Browser ohne Grafikkarte (1280 × 720, zehn Truppen):
+
+| | Vorher | Nachher |
+| --- | --- | --- |
+| Bilder je Sekunde, volle Auflösung | 3–5 | 9–13 |
+| Bilder je Sekunde mit automatischer Auflösung | – | rund 30 |
+| Längster Stillstand, wenn neue Truppen erscheinen | 1,7 s | 0,25 s |
+| Bildspeicher der Truppen | 318 MB | 155 MB |
+
+- Truppenbögen auf zwei Drittel verkleinert (`tools/verkleinern.py`, Lage in `data/figuren.json`), alle Bilder werden vor dem Gefecht geladen.
+- Himmel, Berge, Brücke und Felsen werden einmal gezeichnet und danach als fertiges Bild gezeigt (`HdBackdrop.Still`), ebenso die Knopfleiste (`HdHud.Sheet`).
+- Die Wasserspiegelung kopiert nur noch den gespiegelten Bildteil.
+- Die Ladeseite senkt auf schwachen Geräten die Auflösung und meldet, wenn der Browser keine Grafikkarte nutzt.
+- Messen: Pause → „Leistung anzeigen“ oder F4; `tests/leistung.tscn`.
+
+### Offene Entscheidung: Katapult
+
+Das Katapult fährt allein 26 Sekunden und hält erst kurz hinter der Brückenmitte (Reichweite 360). Kommen ihm Gegner entgegen, hält es früher und schießt. Bei niedriger Bildrate lief das Spiel in Zeitlupe, dann dauerte es entsprechend länger. Eine größere Reichweite wäre eine Regeländerung und ist nicht umgesetzt.
+
 ## 6. Reihenfolge
 
 1. Abnahme von Burgen, Truppen und Knopfleiste durch den Auftraggeber

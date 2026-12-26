@@ -208,9 +208,9 @@ func logic() -> void:
 	add_child(bar)
 	for wide: float in [1280.0, 1560.0]:
 		bar.size = Vector2(wide, 720)
-		var at := bar.get_children().map(func(q: HdHud.Round) -> float: return q.position.x + q.size.x * 0.5)
+		var at := bar.rounds().map(func(q: HdHud.Round) -> float: return q.position.x + q.size.x * 0.5)
 		var step: float = at[1] - at[0]
-		ok(at.size() == 13 and at[0] - bar.get_child(0).r > 0.0 and at[12] + bar.get_child(12).r < wide, "Leiste passt auf %d" % wide)
+		ok(at.size() == 13 and at[0] - bar.rounds()[0].r > 0.0 and at[12] + bar.rounds()[12].r < wide, "Leiste passt auf %d" % wide)
 		ok(range(1, 13).all(func(i: int) -> bool: return absf(at[i] - at[i - 1] - step * (2.0 if i == 8 else 1.0)) < 0.1), "Gleiche Abstände, zwei Plätze Lücke")
 	bar.free()
 	# Jede Fähigkeit wirkt: Schaden an Truppen und Burg, Preis und Ladezeit; die Reparatur heilt
