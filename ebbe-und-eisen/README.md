@@ -4,6 +4,8 @@ Mittelalterliches Festungsduell für Windows, Browser und Handy im Querformat. G
 
 Zwei Burgen, eine Holzbrücke, dazwischen das Meer: Geschütz spannen, Truppen rufen, die gegnerische Burg brechen oder ihre Sturmlaterne stehlen.
 
+Was fertig, teilweise fertig und offen ist, steht in [documentation/PROJEKTSTAND.md](documentation/PROJEKTSTAND.md).
+
 ## Spielen
 
 - **Zielen:** irgendwo im Bild ziehen und loslassen. Ziehen in Gegenrichtung des Ziels, weiter ziehen heißt stärker schießen. In den Einstellungen gibt es auch „Freihand“ (ohne Vorschau, +15 % Beute) und „Tippen“.
@@ -51,8 +53,8 @@ Name, Welt, Figuren, Gefechte, Klänge und Musik sind eigens für dieses Spiel e
 
 Im Hauptmenü „Neue Grafik testen“. Die Umgebung `rotfels` in `data/environments.json` hat `"hd": true`; alle anderen Gefechte zeigen noch den alten Zeichenstil.
 
-- Bilder: `assets/hd/`, jedes Element ist eine eigene Datei (Burg je Seite und Schadenszustand, Klippe, Brücke, Berge, Himmel, Wolke, Figurenbögen, Katapultteile, Geschosse, Knopfringe). Eine Datei gleicher Größe ersetzen genügt zum Austauschen.
-- Erzeugung: `tools/blender/` (Python-Modul `bpy`): `burg.py`, `landschaft.py`, `himmel.py`, `figuren.py`, `geraet.py`, danach `packen.py`.
+- Bilder: `assets/hd/`, jedes Element ist eine eigene Datei (Burg je Seite und Schadenszustand, Klippe, Brücke, Berge, Himmel, Wolke, Truppenbögen, Geschosse, Knopfringe). Eine Datei gleicher Größe ersetzen genügt zum Austauschen.
+- Erzeugung: `tools/blender/` (Python-Modul `bpy`): `burg.py`, `landschaft.py`, `himmel.py`, `geraet.py`, `krieger.py`, `pferd.py`, `katapult.py`; `bogen.py` packt Truppenbilder, `packen.py` übernimmt Geräte und Knopfbilder.
 - Darstellung: `scripts/art/hd_art.gd`, `scripts/art/hd_backdrop.gd`, `scripts/battle/hd_hud.gd`.
 - Vergleichsbilder: `godot --fixed-fps 60 --path . res://tests/szene.tscn -- <ordner>`
 - Der dritte runde Knopf oben links schaltet nur zum Testen die Schadenszustände durch.
@@ -60,5 +62,6 @@ Im Hauptmenü „Neue Grafik testen“. Die Umgebung `rotfels` in `data/environm
 - Fußtruppen: `tools/blender/krieger.py <schwert|bogen|axt|reiter> <team> <variante> <ordner>` rendert die Einzelbilder, `tools/blender/bogen.py` packt sie dicht und schreibt die Lage nach `data/figuren.json`. Jede Seite hat drei Aussehen je Truppe.
 - Schwertkämpfer: 62 Bilder je Aussehen (Stehen 10, Laufen 16, Angriff 16, Treffer 6, Tod 14). Aufteilung: `ANIM` in `scripts/art/hd_art.gd`; der Schaden fällt auf die Mitte des Angriffs.
 - Bogenschütze (70 Bilder), Axtkämpfer (66) und Reiter (62, Pferd in `tools/blender/pferd.py`) nutzen denselben Aufbau. Knopfreihenfolge: `UNITS`; Truppen ohne fertige Bilder blendet `HdArt.units()` aus.
+- Katapult: `tools/blender/katapult.py`, 68 Bilder je Seite, Räder als eigene Ebene (`catapult_frame` in `scripts/art/hd_art.gd`). Reiter und Katapult werden mit 90 statt 105 Bildpunkten je Meter gerendert (`ZOOM`).
 - Reihenordnung (nur Szenen mit `"hd": true`): drei Reihen in der Tiefe, fester Mindestabstand, der schräg dahinter Stehende kämpft mit, alle weiteren warten.
-- Kontrollbilder einer Truppe: `godot --fixed-fps 60 --path . res://tests/kontrolle.tscn -- <ordner> schwert`
+- Kontrollbilder einer Truppe: `godot --fixed-fps 60 --path . res://tests/kontrolle.tscn -- <ordner> schwert`; mit `schlacht` statt der Truppe läuft ein echtes Gefecht aller fünf Truppen.
