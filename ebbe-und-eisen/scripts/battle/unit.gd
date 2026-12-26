@@ -34,6 +34,8 @@ var hurt_t := 0.0
 var look := 0
 ## Steht in Reichweite eines Ziels und kämpft (nur gerenderte Grafik)
 var engaged := false
+## Hat seit dem Anhalten noch nicht zugeschlagen
+var fresh := false
 var carrying := false
 
 
@@ -154,8 +156,9 @@ func _blocked() -> bool:
 func _engage() -> void:
 	if _formed() and not engaged:
 		engaged = true
+		fresh = true
 		# Leicht versetzt, damit zwei Gegner nicht im Gleichtakt schlagen
-		attack_t = maxf(attack_t, float(HdArt.WINDUP[id]) + battle.rng.randf_range(0.0, 0.4))
+		attack_t = maxf(attack_t, float(HdArt.READY[id]) + battle.rng.randf_range(0.0, 0.4))
 
 
 func _step_ground(dt: float) -> void:
@@ -230,6 +233,7 @@ func _attack_unit(target: Unit) -> void:
 func _strike() -> void:
 	attack_t = float(d["interval"])
 	swing = 1.0
+	fresh = false
 
 
 func _step_flying(dt: float) -> void:

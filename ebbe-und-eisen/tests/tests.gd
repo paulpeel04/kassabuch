@@ -178,7 +178,7 @@ func logic() -> void:
 	run(b, 40)
 	ok(b.forts[0].hp < b.forts[0].max_hp or b.forts[1].hp < b.forts[1].max_hp, "Gefecht in der neuen Szene läuft")
 	for u: Unit in b.units:
-		ok(HdArt.frame_of(u) >= 0 and HdArt.frame_of(u) < 62, "Bildnummer " + u.id)
+		ok(not HdArt.ANIM.has(u.id) or HdArt.frame_of(u) >= 0 and HdArt.frame_of(u) < 70, "Bildnummer " + u.id)
 	b.free()
 	# Schwertkämpfer: alle fünf Bilderfolgen kommen im echten Gefecht vor
 	b = battle({"mode": "frei", "env": "rotfels", "difficulty": "ruhig"})
@@ -247,6 +247,38 @@ func logic() -> void:
 		var r: Array = HdArt.ANIM["schwert"][part]
 		var n := range(r[0], r[0] + r[1]).filter(func(f: int) -> bool: return seen.has(f)).size()
 		ok(n >= ceili(r[1] * 0.5), "Bilderfolge %s: %d von %d" % [part, n, r[1]])
+	b.free()
+	# Bogenschütze: alle Bilderfolgen, jeder Pfeil fliegt im Bild des Loslassens aus der Bogenhand
+	b = battle({"mode": "frei", "env": "rotfels", "difficulty": "ruhig"})
+	a = b.spawn_unit("bogen", 0)
+	e = b.spawn_unit("bogen", 1)
+	a.position.x = 480.0
+	e.position.x = 760.0
+	seen = {}
+	var arrows := 0
+	var off := 0
+	var known := {}
+	for k in 1100:
+		if k == 260:
+			a.root(1.0)
+			a.hit(1.0)
+		b.step(1.0 / 60.0)
+		for u: Unit in [a, e]:
+			if is_instance_valid(u):
+				seen[HdArt.frame_of(u)] = true
+		for p in b.projectiles:
+			if p.id == "_pfeil" and not known.has(p):
+				known[p] = true
+				var from: Unit = a if p.team == 0 else e
+				arrows += 1
+				if HdArt.frame_of(from) != 38 or p.position.distance_to(from.position + HdArt.BOW_HAND * Vector2(from.dir, 1)) > 12.0:
+					off += 1
+	print("Messung Bogen: %d Pfeile, %d daneben" % [arrows, off])
+	ok(arrows >= 4 and off == 0, "Pfeil im richtigen Bild: %d, falsch %d" % [arrows, off])
+	for part: String in ["steh", "lauf", "hieb", "treffer", "tod"]:
+		var r: Array = HdArt.ANIM["bogen"][part]
+		var n := range(r[0], r[0] + r[1]).filter(func(f: int) -> bool: return seen.has(f)).size()
+		ok(n >= ceili(r[1] * 0.5), "Bilderfolge Bogen %s: %d von %d" % [part, n, r[1]])
 	b.free()
 	# Fortschritt und Speichern
 	var out := ProgressionManager.book({"mode": "feldzug", "level": "l01", "difficulty": "ruhig", "won": true, "hp_share": 0.9, "damage_share": 1.0, "wave": 0})

@@ -12,7 +12,6 @@ const ZONES := [
 	[Rect2(-192, -270, 50, 270), Rect2(-140, -230, 116, 230), Rect2(-150, -80, 206, 80), Rect2(54, -170, 66, 170)],
 ]
 const UNITS := ["schwert", "bogen", "katapult"]
-const FRAME := Vector2(357, 273)
 static var _cache := {}
 static var _add: CanvasItemMaterial
 
@@ -128,11 +127,16 @@ static func flames(ci: CanvasItem, at: Vector2, s: float, t: float) -> void:
 ## Bilderfolgen je Figur: [erstes Bild, Anzahl]. Der Aufprall liegt immer in der Mitte von "hieb".
 const ANIM := {
 	"schwert": {"steh": [0, 10], "lauf": [10, 16], "hieb": [26, 16], "treffer": [42, 6], "tod": [48, 14]},
+	"bogen": {"steh": [0, 10], "lauf": [10, 16], "hieb": [26, 24], "treffer": [50, 6], "tod": [56, 14]},
 }
 ## Sekunden vom Ausholen bis zum Aufprall und vom Aufprall bis zurück in die Deckung
-const WINDUP := {"schwert": 0.34}
-const FOLLOW := {"schwert": 0.30}
+const WINDUP := {"schwert": 0.34, "bogen": 1.1}
+const FOLLOW := {"schwert": 0.30, "bogen": 0.55}
+## Rest des Ausholens beim ersten Angriff: Der Bogenschütze trägt den ersten Pfeil schon in der Hand.
+const READY := {"schwert": 0.34, "bogen": 0.53}
 const LOOKS := 3
+## Bogenhand im Bild des Loslassens, in Spieleinheiten ab dem Fußpunkt
+const BOW_HAND := Vector2(24, -53)
 ## Gleicht Schrittlänge der Bilder (35,0) und Weg im Spiel (32,7 je Schrittfolge) ab: Füße rutschen nicht.
 const STRIDE := 0.934
 static var _frames := {}
@@ -143,25 +147,13 @@ static func _pick(id: String, part: String, share: float) -> int:
 	return a[0] + clampi(int(share * a[1]), 0, a[1] - 1)
 
 static func frame_of(u: Unit) -> int:
-	if ANIM.has(u.id):
-		return _fighter_frame(u)
-	if u.dead:
-		return 17 + mini(5, int(u.dead_t * 9.0))
-	if u.flash > 0.55:
-		return 16
-	if u.moving:
-		return 1 + posmod(int(u.walk_t * 8.0 / TAU), 8)
-	var since := float(u.d["interval"]) - u.attack_t
-	return 13 if since < 0.16 else (14 if since < 0.4 else (10 + clampi(int((0.8 - u.attack_t) / 0.27), 0, 2) if u.attack_t < 0.8 else 9))
-
-static func _fighter_frame(u: Unit) -> int:
 	if u.dead:
 		return _pick(u.id, "tod", u.dead_t / 0.85)
 	if u.engaged:
 		var since := float(u.d["interval"]) - u.attack_t
 		if since < FOLLOW[u.id]:
 			return _pick(u.id, "hieb", 0.5 + 0.5 * since / FOLLOW[u.id])
-		if u.attack_t < WINDUP[u.id]:
+		if u.attack_t < (READY if u.fresh else WINDUP)[u.id]:
 			return _pick(u.id, "hieb", 0.499 - 0.5 * u.attack_t / WINDUP[u.id])
 	if u.hurt_t > 0.0:
 		return _pick(u.id, "treffer", 1.0 - u.hurt_t / Unit.HURT_TIME)
@@ -202,22 +194,12 @@ static func draw_unit(ci: CanvasItem, u: Unit) -> void:
 		var jolt := sin(PI * u.hurt_t / Unit.HURT_TIME) if u.engaged and not u.dead else 0.0
 		# Hintere Reihe etwas kleiner, vordere etwas größer
 		draw_fighter(ci, u.id, u.team, u.look, frame_of(u), 0.345 * k * (1.0 + u.lane * 0.005), jolt)
-	else:
-		draw_frame(ci, u.id, u.team, frame_of(u), Vector2.ZERO, 0.335 * k)
 	if u.carrying:
 		puff(ci, Vector2(-8, -52), 20, 0, Color(1, 0.7, 0.3, 0.7))
 
 static func shadow(ci: CanvasItem, r: float) -> void:
 	ci.draw_set_transform(Vector2(-r * 0.12, 0), 0.0, Vector2(1, 0.17))
 	ci.draw_texture_rect(tex("rauch"), Rect2(-r * 1.3, -r * 1.3, r * 2.6, r * 2.6), false, Color(0, 0, 0, 0.62))
-	ci.draw_set_transform(Vector2.ZERO)
-
-static func draw_frame(ci: CanvasItem, id: String, team: int, i: int, at: Vector2, k: float) -> void:
-	# Kamera: x -1,95..1,45 m, z -0,18..2,42 m bei 105 Bildpunkten je Meter
-	var o := Vector2(1.95, 2.42) * 105.0
-	var cols := 6
-	ci.draw_set_transform(at, 0.0, Vector2(k, k))
-	ci.draw_texture_rect_region(tex("%s_%d" % [id, team]), Rect2(-o, FRAME), Rect2(Vector2(i % cols, i / cols) * FRAME, FRAME))
 	ci.draw_set_transform(Vector2.ZERO)
 
 ## Katapult aus Rädern, Arm und Gestell. since = Sekunden seit dem Schuss.
@@ -243,7 +225,8 @@ static func draw_catapult(ci: CanvasItem, team: int, walk: float, since: float, 
 static func draw_projectile(ci: CanvasItem, id: String, a: float, t: float) -> bool:
 	match id:
 		"bolzen", "harpune": put(ci, "bolzen", Vector2.ZERO, Vector2(84, 24), 0.27)
-		"faecher", "_pfeil": put(ci, "pfeil", Vector2.ZERO, Vector2(56, 16), 0.30)
+		"faecher": put(ci, "pfeil", Vector2.ZERO, Vector2(56, 16), 0.30)
+		"_pfeil": put(ci, "pfeil", Vector2.ZERO, Vector2(56, 16), 0.45)
 		"muehlstein", "_brocken", "_tonbombe": put(ci, "stein" if id != "muehlstein" else "bild_muehlstein", Vector2.ZERO, Vector2(50, 50) if id != "muehlstein" else Vector2(128, 128), 0.20 if id != "muehlstein" else 0.13, a)
 		"glutampel":
 			put(ci, "bild_glutampel", Vector2.ZERO, Vector2(128, 128), 0.10, a * 0.25)

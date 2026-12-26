@@ -193,7 +193,7 @@ def build(name, i, n, ziel):
         for a in range(33):
             q = -.02 + .56 * a / 32; k_ = next(k for k in range(len(body) - 1) if q <= body[k + 1][0] + 1e-6); b0, b1 = body[k_], body[k_ + 1]; t = (q - b0[0]) / (b1[0] - b0[0]); rx, ry, f_q = (lerp(b0[z], b1[z], t) for z in (1, 2, 3)); F = FT(f_q)
             R.append([at(q) + F @ V(((rx + .004 + .006 * abs(math.sin(b * 14))) * math.cos(b), (ry + .004 + .006 * abs(math.sin(b * 14))) * math.sin(b), 0)) for b in (j * math.tau / 168 for j in range(168))])
-        rings(R, GA, 168, True); torso(.016, CO if var != 1 else LE, 0, 6, .09)
+        rings(R, GA, 168, False, 0); torso(.016, CO if var != 1 else LE, 0, 6, .09)
     # Gürtel mit Schnalle, herabhängendem Ende, Tasche und Schwertscheide
     F0 = FT(.05); belt = lambda q, g: (at(q), .186 + g, .212 + g); loft([belt(-.022, .004), belt(.026, .0)], LE, F0, 48, False); kbox(at(.002) + F0 @ V((.155, -.128, 0)), (.045, .012, .058), BR, F0 @ Matrix.Rotation(-.85, 3, "Z")); bar(at(-.01) + F0 @ V((.14, -.16, 0)), at(-.01) + F0 @ V((.14, -.17, 0)) + down * .17, .020, LE, .008)
     kbox(at(-.075) + F0 @ V((-.03, -.232, 0)), (.105, .050, .100), LE, F0, .018); kbox(at(-.052) + F0 @ V((-.03, -.256, 0)), (.110, .012, .055), DL, F0, .008); ball(at(-.082) + F0 @ V((-.03, -.264, 0)), .010, BR)
@@ -252,19 +252,19 @@ def build(name, i, n, ziel):
         ball(sh - sx * .105, .028, BR, (1, .7, 1), R)
     else:                 # Langbogen: biegt sich beim Spannen, Sehne läuft durch die Zughand
         s0 = P["sw"]; h, h2 = hand[0][0], hand[1][0]; dr = P["dr"]; ad = V((math.cos(P["ba"]), -.04, math.sin(P["ba"])))
-        if dr > .02: ad = ad.lerp((h - h2).normalized(), min(1, dr * 3)).normalized()
+        if dr > .02: ad = ad.lerp((h - h2).normalized(), sm(dr)).normalized()
         bu = (V((-ad.z, 0, ad.x)) + V((0, .16, 0))).normalized(); bu = (bu - ad * bu.dot(ad)).normalized(); bh = h
         if s0 > 0: t = s0 ** 1.5; bh = h.lerp(V((.42, .34, .04)), t); bu = bu.lerp(V((.96, -.28, .0)), t).normalized(); ad = ad.lerp(V((.2, .9, .0)), t).normalized(); ad = (ad - bu * ad.dot(bu)).normalized()
         sy = ad.cross(bu); pts = [bh + bu * q * (.80 - .085 * dr) + ad * (.035 - (.115 + .23 * dr) * abs(q) ** 1.9 + .035 * abs(q) ** 7) for q in (k / 20 - 1 for k in range(41))]; R = []
         for q, p in enumerate(pts):
-            t = (pts[min(40, q + 1)] - pts[max(0, q - 1)]).normalized(); n_ = t.cross(sy).normalized(); e = .0195 * (1 - .58 * abs(q / 20 - 1) ** 1.6); R.append([p + n_ * e * math.cos(a) + sy * e * .85 * math.sin(a) for a in (k * math.tau / 12 for k in range(12))])
-        rings(R, plain("eibe", (.30, .155, .060), .38, 0, .35, 26), 12); loft([(bh - bu * .055, .026, .024), (bh + bu * .055, .026, .024)], LE, Matrix((ad, sy, bu)).transposed() if abs(ad.cross(sy).dot(bu)) > .5 else None, 18, False)
+            t = (pts[min(40, q + 1)] - pts[max(0, q - 1)]).normalized(); n_ = t.cross(sy).normalized(); e = .0265 * (1 - .58 * abs(q / 20 - 1) ** 1.6); R.append([p + n_ * e * math.cos(a) + sy * e * .85 * math.sin(a) for a in (k * math.tau / 12 for k in range(12))])
+        rings(R, plain("eibe", (.30, .155, .060), .38, 0, .35, 26), 12); loft([(bh - bu * .055, .033, .031), (bh + bu * .055, .033, .031)], LE, Matrix((ad, sy, bu)).transposed() if abs(ad.cross(sy).dot(bu)) > .5 else None, 18, False)
         for q in (0, 40): ball(pts[q], .013, C2)
-        rest = (pts[0] + pts[-1]) / 2; nock = rest.lerp(h2, min(1, dr * 1.0)) if s0 == 0 else rest; SE = plain("sehne", (.62, .58, .50), .7); bar(pts[0], nock, .0075, SE); bar(nock, pts[-1], .0075, SE)
+        rest = (pts[0] + pts[-1]) / 2; nock = rest.lerp(h2, min(1, dr * 1.0)) if s0 == 0 else rest; SE = plain("sehne", (.62, .58, .50), .7); [loft([(a_, .0062, .0062), (b_, .0062, .0062)], SE, (b_ - a_).to_track_quat("Z", "Y").to_matrix(), 8) for a_, b_ in ((pts[0], nock), (nock, pts[-1]))]
         if P["ar"] > .5 and s0 == 0:
             if name == "hieb" and i * 10 / n < 1.9: a0_, dv = h2, V((.35, .1, .93)).normalized().lerp(ad, sm((i * 10 / n - 1.2) / .7)).normalized()
-            else: a0_ = nock if dr > .02 or name != "hieb" else h2.lerp(nock, sm((i * 10 / n - 1.9) / .6)); dv = ((bh + sy * -.018 + bu * .022) - a0_).normalized() if dr > .02 else ad
-            bar(a0_, a0_ + dv * .76, .0125, plain("schaft", (.40, .28, .15), .6)); AFx = Matrix((dv, bu.cross(dv).normalized(), bu)).transposed(); loft([(a0_ + dv * .755, .013, .010), (a0_ + dv * .775, .020, .008), (a0_ + dv * .835, .002, .002)], ST, dv.to_track_quat("Z", "Y").to_matrix(), 10)
+            else: a0_ = nock if dr > .02 or name != "hieb" else h2.lerp(nock, sm((i * 10 / n - 1.9) / .6)); dv = ad.lerp(((bh + sy * -.018 + bu * .022) - a0_).normalized(), sm(dr)).normalized()
+            bar(a0_, a0_ + dv * .76, .0165, plain("schaft", (.40, .28, .15), .6)); AFx = Matrix((dv, bu.cross(dv).normalized(), bu)).transposed(); loft([(a0_ + dv * .755, .016, .013), (a0_ + dv * .775, .027, .010), (a0_ + dv * .835, .002, .002)], ST, dv.to_track_quat("Z", "Y").to_matrix(), 10)
             for z in range(3): kbox(a0_ + dv * .085 + (Matrix.Rotation(z * 2.09, 3, dv) @ bu) * .015, (.105, .003, .030), C2 if z else CO, Matrix.Rotation(z * 2.09, 3, dv) @ AFx, .001)
     # -- Hände mit Fingern um Griff oder Schildriemen
     for q, (h, fd) in enumerate(hand):
@@ -312,8 +312,8 @@ def build(name, i, n, ziel):
         if var == 0:      # Gugel mit langem Zipfel
             cowl(CO if team == 0 else C2); zp = [H(-.105, 0, .085), H(-.155, .01, .045), H(-.170, .015, -.03), H(-.165, .02, -.12), H(-.172, .02, -.22)]; rings([[p + HF @ V((math.cos(a) * w_, math.sin(a) * w_, 0)) for a in (k * math.tau / 14 for k in range(14))] for p, w_ in zip(zp, (.052, .040, .028, .021, .013))], CO if team == 0 else C2, 14)
         elif var == 1:    # Schulterkragen, Haare, breiter Filzhut (Blau) oder flache Kappe (Rot), Feder
-            cowl(C2 if team == 0 else CO, -.14); hair(.05, -.10, .0)
-            if team == 0: loft([(H(.0, 0, .046), .205, .188), (H(.0, 0, .058), .150, .138), (H(0, 0, .070), .122, .112), (H(-.004, 0, .125), .112, .102), (H(-.010, 0, .162), .070, .064), (H(-.012, 0, .170), .012, .012)], GA, HF, 44); loft([(H(0, 0, .070), .126, .115), (H(0, 0, .092), .122, .112)], CO, HF, 44, False)
+            cowl(CO, -.14); hair(.05, -.10, .0)
+            if team == 0: loft([(H(.0, 0, .046), .205, .188), (H(.0, 0, .058), .150, .138), (H(0, 0, .070), .122, .112), (H(-.004, 0, .125), .112, .102), (H(-.010, 0, .162), .070, .064), (H(-.012, 0, .170), .012, .012)], CO, HF, 44); loft([(H(0, 0, .070), .126, .115), (H(0, 0, .092), .122, .112)], C2, HF, 44, False)
             else: loft([(H(0, 0, .050), .122, .111), (H(.0, 0, .078), .150, .138), (H(-.006, 0, .108), .150, .136), (H(-.010, 0, .128), .095, .088), (H(-.010, 0, .134), .012, .012)], CO, HF, 44); loft([(H(0, 0, .040), .127, .115), (H(0, 0, .066), .127, .115)], C2, HF, 44, False)
             fs = [H(-.02 - .05 * q, -.118 - .01 * q, .075 + .16 * q - .05 * q * q) for q in (0., .25, .5, .75, 1.)]; ribbon(fs, [HF @ V((0, -1, 0))] * 5, .034, .003, C2 if team == 0 else plain("feder", (.10, .10, .11), .7))
         else:             # Eisenkappe über Bundhaube (Blau) oder Stoffbinde und offenes Haar (Rot)
