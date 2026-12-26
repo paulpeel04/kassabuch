@@ -22,7 +22,6 @@ func _ready() -> void:
 			x += [44, 60, 66, 70, 0][int(x / 44) if x < 100 else 3]
 		b.forts[0].hp *= [1.0, 0.6, 0.25][i]
 		b.forts[1].hp *= [1.0, 0.6, 0.25][i]
-		if i == 2: b.tide.time = 21.0
 		for k in 260:
 			if k == 190: b.launch(0, "faecher", Ballistics.aim(b.forts[0].launcher_pos(), Vector2(800, 540), b.wind))
 			if k == 215: b.launch(1, "glutampel", Ballistics.aim(b.forts[1].launcher_pos(), Vector2(520, 540), b.wind))

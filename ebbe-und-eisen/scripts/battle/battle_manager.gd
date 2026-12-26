@@ -122,7 +122,7 @@ func _level_data() -> Dictionary:
 	if cfg["mode"] == "feldzug":
 		return GameData.level(cfg["level"])
 	if GameData.environments[cfg["env"]].get("hd", false) and cfg["mode"] == "frei":
-		return {"name": "Rotfels", "env": cfg["env"], "hp": 620, "income": 7.0, "units": {"schwert": 3, "bogen": 2, "katapult": 1}, "weapons": {"bolzen": 3, "faecher": 1, "glutampel": 1}, "fire": 4.6, "error": 66, "wind": rng.randi_range(-18, 18), "tide": {"period": 50, "high": 551}, "gold": 220}
+		return {"name": "Rotfels", "env": cfg["env"], "hp": 620, "income": 7.0, "units": {"schwert": 3, "bogen": 2, "katapult": 1}, "weapons": {"bolzen": 3, "faecher": 1, "glutampel": 1}, "fire": 4.6, "error": 66, "wind": rng.randi_range(-18, 18), "tide": {"period": 50, "high": 551, "steady": true}, "gold": 220}
 	return {"name": "Sturmflut" if cfg["mode"] == "sturmflut" else "Freies Gefecht", "env": cfg["env"], "hp": 950, "income": 8.0, "units": {"schwert": 3, "axt": 2, "bogen": 2, "reiter": 2, "katapult": 1, "drachenreiter": 1}, "weapons": {"bolzen": 3, "faecher": 1, "harpune": 1, "glutampel": 1}, "fire": 4.3, "error": 62, "wind": rng.randi_range(-25, 25), "tide": {"period": 46, "high": 547}, "gold": 200}
 
 

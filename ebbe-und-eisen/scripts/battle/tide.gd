@@ -13,12 +13,15 @@ var period := 50.0
 var high := 548.0
 var time := 0.0
 var bell_time := 0.0
+## Wasser bleibt auf fester Höhe, der Damm wird nie überspült.
+var steady := false
 var water_y := LOW
 
 
 func _init(cfg: Dictionary) -> void:
 	period = cfg["period"]
 	high = cfg["high"]
+	steady = cfg.get("steady", false)
 
 
 static func ground_y(x: float) -> float:
@@ -29,6 +32,8 @@ static func ground_y(x: float) -> float:
 
 ## 0 = tiefste Ebbe, 1 = höchste Flut
 func natural_level(at: float) -> float:
+	if steady:
+		return 0.0
 	var s := 0.5 - 0.5 * cos(TAU * at / period)
 	return smoothstep(0.42, 0.86, s)
 

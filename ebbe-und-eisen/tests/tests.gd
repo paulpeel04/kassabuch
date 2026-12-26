@@ -160,6 +160,11 @@ func logic() -> void:
 	# Neue Grafikszene: gleiche Regeln, drei Bauzustände, Treffer auf der gerenderten Burg
 	b = battle({"mode": "frei", "env": "rotfels", "difficulty": "ruhig"})
 	ok(b.hd and b.roster == HdArt.UNITS, "Neue Grafik aktiv")
+	var still := true
+	for k in 600:
+		b.tide.step(0.1)
+		still = still and b.tide.water_y == Tide.LOW and not b.tide.is_flooded(640.0)
+	ok(still, "Wasser steht still")
 	for t in 2:
 		var f: Fortress = b.forts[t]
 		for n in 3:

@@ -1,6 +1,6 @@
 class_name HdBackdrop
 extends Node2D
-## Landschaft in Ebenen: Himmel, ziehende Wolken, Berge, Meer, Steindamm, Klippen.
+## Landschaft in Ebenen: Himmel, Wolken, Berge, Meer, Steindamm, Klippen.
 
 const L := -520.0
 const W := 2320.0
@@ -9,7 +9,7 @@ const HORIZON := 506.0
 func setup() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_rect("himmel", Rect2(L, HORIZON - 0.80 * 1180.0, W, 1180.0), Color(0.93, 0.91, 0.89))
-	var c := Drift.new()
+	var c := Clouds.new()
 	add_child(c)
 	_rect("berge", Rect2(L, HORIZON - 246.0, W, 252.0), Color(0.66, 0.72, 0.80))
 	var sea := _rect("wellen", Rect2(L, HORIZON - 1.0, W, 300.0))
@@ -71,15 +71,12 @@ void fragment(){
 	COLOR = vec4(c, 1.0);
 }"
 
-class Drift extends Node2D:
-	var t := 0.0
-	func _process(dt: float) -> void:
-		t += dt
-		queue_redraw()
+## Stehende Wolken
+class Clouds extends Node2D:
 	func _draw() -> void:
 		for i in 7:
 			var w := 420.0 + (i * 137) % 260
-			var x := fposmod(i * 391.0 + t * (3.0 + i % 3 * 1.6), 2320.0 + w) - 520.0 - w
+			var x := fposmod(i * 391.0, 2320.0 + w) - 520.0 - w
 			draw_texture_rect(HdArt.tex("wolke"), Rect2(x, 70.0 + (i * 83) % 270, w, w * 0.27), false, Color(0.80, 0.80, 0.82, 0.55))
 
 class Mist extends Node2D:
@@ -89,7 +86,7 @@ class Mist extends Node2D:
 		draw_polygon(PackedVector2Array([Vector2(-520, 508), Vector2(1800, 508), Vector2(1800, 550), Vector2(-520, 550)]), PackedColorArray([Color(c, 0.42), Color(c, 0.42), Color(c, 0), Color(c, 0)]))
 
 
-## Wasser vor der Brücke. Steigt mit der Flut und spiegelt die Szene.
+## Wasser vor der Brücke. Steht still auf fester Höhe, schimmert leicht und spiegelt die Szene.
 class Water extends TextureRect:
 	var battle: BattleManager
 	const CODE := "shader_type canvas_item;
@@ -127,6 +124,6 @@ void fragment(){
 		position = Vector2(222, 600)
 		size = Vector2(836, 190)
 	func _process(_dt: float) -> void:
-		position.y = battle.tide.water_y - 4.0 + sin(battle.elapsed * 1.1) * 1.2
+		position.y = battle.tide.water_y - 4.0
 		var v := get_viewport_rect().size
 		(material as ShaderMaterial).set_shader_parameter("line", (battle.world.position.y + position.y * battle.world.scale.y) / v.y)

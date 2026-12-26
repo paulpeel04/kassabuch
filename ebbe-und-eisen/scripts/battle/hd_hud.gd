@@ -129,7 +129,7 @@ class Menu extends Control:
 				draw_colored_polygon(PackedVector2Array([c + Vector2(5, 9), c + Vector2(7, 3), c + Vector2(3, -1), c + Vector2(5, -9), c + Vector2(10, -9), c + Vector2(10, 9)]), m)
 
 
-## Runde Anzeigen oben: beide Burgen und die Gezeitenuhr.
+## Runde Anzeigen oben: beide Burgen, darunter der Wind.
 class Gauges extends Control:
 	var battle: BattleManager
 	var _shown := [1.0, 1.0]
@@ -156,24 +156,17 @@ class Gauges extends Control:
 
 	func _draw() -> void:
 		var c := size.x * 0.5
-		_life(Vector2(c + (100 if battle.mirrored else -100), 48), 0, "Deine Burg", not battle.mirrored)
+		_life(Vector2(c + (50 if battle.mirrored else -50), 48), 0, "Deine Burg", not battle.mirrored)
 		if battle.forts.size() > 1:
-			_life(Vector2(c + (-100 if battle.mirrored else 100), 48), 1, "Rotfels", battle.mirrored)
-		var at := Vector2(c, 50)
-		HdHud.button(self, at, 46, 1.0)
-		var h := lerpf(20.0, -24.0, battle.tide.share())
-		var a := asin(clampf(h / 35.0, -1, 1))
-		draw_circle(at, 35, Color("#3d4247"))
-		draw_colored_polygon(Paper.oval(at, 35, 35, 28, a, PI - a), Color("#2d6572"))
-		draw_line(at + Vector2(-35 * cos(a), h), at + Vector2(35 * cos(a), h), Color("#b9d3d0", 0.8), 2.0, true)
-		HdHud.rim(self, at, 46, 1.0)
-		HdHud.words(self, at + Vector2(-35, 9), 70, "%d" % ceil(battle.tide.seconds_to_change()), 25, Color("#f3e6c4"))
-		var up := battle.tide.natural_level(battle.tide.time) <= 0.7
-		HdHud.words(self, Vector2(c - 60, 116), 120, "Flut in" if up else "Ebbe in", 15)
+			_life(Vector2(c + (-50 if battle.mirrored else 50), 48), 1, "Rotfels", battle.mirrored)
 		var wd := battle.wind * (-1.0 if battle.mirrored else 1.0)
 		if absf(wd) > 4.0:
-			var o := Vector2(c + 78 * signf(wd), 110)
+			var o := Vector2(c, 110)
 			var l := signf(wd) * (13.0 + absf(wd) * 0.5)
-			var col := Color("#e6cf9c")
-			draw_line(o - Vector2(l, 0), o + Vector2(l, 0), col, 2.6, true)
-			draw_colored_polygon(PackedVector2Array([o + Vector2(l + signf(wd) * 9, 0), o + Vector2(l, -6), o + Vector2(l, 6)]), col)
+			var d := signf(wd)
+			var tip := PackedVector2Array([o + Vector2(l + d * 10, 0), o + Vector2(l, -7), o + Vector2(l, 7)])
+			var dark := Color(0.05, 0.035, 0.02, 0.85)
+			draw_line(o - Vector2(l, 0), o + Vector2(l, 0), dark, 7.0, true)
+			draw_polyline(PackedVector2Array([tip[0], tip[1], tip[2], tip[0]]), dark, 5.0, true)
+			draw_line(o - Vector2(l, 0), o + Vector2(l, 0), Color("#e6cf9c"), 3.0, true)
+			draw_colored_polygon(tip, Color("#e6cf9c"))
