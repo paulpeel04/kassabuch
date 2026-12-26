@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dl6qc7r0ukpfn"
-path="res://.godot/imported/katapult_rad.png-cd36e4277c424583a886a4aa6f040eb8.ctex"
+uid="uid://crshdbelgvkr1"
+path="res://.godot/imported/reiter_0_2.png-ebf8935688d835b9b74cfbdc00c3e64c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/hd/katapult_rad.png"
-dest_files=["res://.godot/imported/katapult_rad.png-cd36e4277c424583a886a4aa6f040eb8.ctex"]
+source_file="res://assets/hd/reiter_0_2.png"
+dest_files=["res://.godot/imported/reiter_0_2.png-ebf8935688d835b9b74cfbdc00c3e64c.ctex"]
 
 [params]
 

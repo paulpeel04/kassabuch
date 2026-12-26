@@ -18,6 +18,9 @@ var age := 0.0
 var stuck := 0.0
 var target: Unit = null
 var _hit := {}
+## Nur Darstellung: Abstand der Zeichnung zur Flugbahn, klingt nach dem Abschuss ab
+var drawn_off := Vector2.ZERO
+var _pic: Node2D = null
 
 
 func setup(b: Node, weapon_id: String, t: int, from: Vector2, velocity: Vector2, mul: float) -> void:
@@ -33,8 +36,13 @@ func setup(b: Node, weapon_id: String, t: int, from: Vector2, velocity: Vector2,
 	z_index = 12
 
 
+func draw_from(at: Vector2) -> void:
+	drawn_off = at - position
+
+
 func step(dt: float) -> void:
 	age += dt
+	drawn_off *= exp(-dt * 7.0)
 	if stuck > 0.0:
 		stuck -= dt
 		done = stuck <= 0.0
@@ -103,7 +111,7 @@ func _hit_unit(u: Unit) -> bool:
 			_impact(null)
 			return true
 	u.hit(damage, true)
-	battle.effects.debris(position, (Color("#5b5045") if battle.hd else UnitArt.coat(u.team)), 4, 80.0)
+	battle.effects.debris(position + u.drawn_shift(), (Color("#5b5045") if battle.hd else UnitArt.coat(u.team)), 4, 80.0)
 	battle.sound("treffer", 0.7)
 	done = true
 	return true
@@ -169,6 +177,15 @@ func _step_rolling(dt: float) -> void:
 
 
 func _draw() -> void:
-	if battle.hd and HdArt.draw_projectile(self, id, spin if rolling else spin - rotation, age):
-		return
+	if battle.hd:
+		if _pic == null and drawn_off != Vector2.ZERO:
+			_pic = Node2D.new()
+			_pic.draw.connect(func() -> void: HdArt.draw_projectile(_pic, id, spin - rotation, age))
+			add_child(_pic)
+		if _pic != null:
+			_pic.position = drawn_off.rotated(-rotation)
+			_pic.queue_redraw()
+			return
+		if HdArt.draw_projectile(self, id, spin if rolling else spin - rotation, age):
+			return
 	WeaponArt.draw_projectile(self, id, spin if rolling else spin - rotation)

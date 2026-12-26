@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://2beammmfkfyr"
-path="res://.godot/imported/katapult_gestell.png-347d4f5917e757c48db46c012b9c8a5a.ctex"
+uid="uid://dycxywo03erx5"
+path="res://.godot/imported/katapult_0_0.png-be409eb01466d81a6c1a0d89f1d23ca1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/hd/katapult_gestell.png"
-dest_files=["res://.godot/imported/katapult_gestell.png-347d4f5917e757c48db46c012b9c8a5a.ctex"]
+source_file="res://assets/hd/katapult_0_0.png"
+dest_files=["res://.godot/imported/katapult_0_0.png-be409eb01466d81a6c1a0d89f1d23ca1.ctex"]
 
 [params]
 

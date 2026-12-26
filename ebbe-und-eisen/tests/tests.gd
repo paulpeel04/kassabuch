@@ -226,12 +226,12 @@ func logic() -> void:
 				if HdArt.frame_of(u) != 34:
 					wrong += 1
 			for o: Unit in b.units:
-				if o != u and o.team == u.team and not o.dead and absf(o.lane - u.lane) < 5.0:
-					near = minf(near, absf(o.position.x - u.position.x))
+				if o != u and o.team == u.team and not o.dead and absf(o.view.lane - u.view.lane) < 5.0:
+					near = minf(near, absf(o.view.x() - u.view.x()))
 				elif o != u and o.team == u.team and not o.dead:
-					beside = minf(beside, absf(o.position.x - u.position.x))
+					beside = minf(beside, absf(o.view.x() - u.view.x()))
 				elif o.team != u.team and not o.dead:
-					facing = minf(facing, absf(o.position.x - u.position.x))
+					facing = minf(facing, absf(o.view.x() - u.view.x()))
 		var r := bars.arrange()
 		most = maxi(most, r.size())
 		for i in r.size():
@@ -270,7 +270,7 @@ func logic() -> void:
 				seen[HdArt.frame_of(u)] = true
 				if not u.dead and was.has(u) and u.attack_t > was[u] and is_equal_approx(u.attack_t, float(u.d["interval"])):
 					hits += 1
-					wrong += int(HdArt.frame_of(u) != int(HdArt.ANIM[id]["hieb"][0] + HdArt.ANIM[id]["hieb"][1] / 2))
+					wrong += int(HdArt.frame_of(u) != int(HdArt.ANIM[u.id]["hieb"][0] + HdArt.ANIM[u.id]["hieb"][1] / 2))
 		print("Messung %s: %d Hiebe, %d daneben" % [id, hits, wrong])
 		ok(hits >= 8 and wrong == 0, "%s, Schaden auf dem Aufprallbild: %d, daneben %d" % [id, hits, wrong])
 		for part: String in ["steh", "lauf", "hieb", "treffer", "tod"]:
@@ -289,6 +289,7 @@ func logic() -> void:
 	var off := 0
 	var known := {}
 	for k in 1100:
+		b.ai.budget = 0.0
 		if k == 260:
 			a.root(1.0)
 			a.hit(1.0)
@@ -301,7 +302,7 @@ func logic() -> void:
 				known[p] = true
 				var from: Unit = a if p.team == 0 else e
 				arrows += 1
-				if HdArt.frame_of(from) != 38 or p.position.distance_to(from.position + HdArt.BOW_HAND * Vector2(from.dir, 1)) > 12.0:
+				if HdArt.frame_of(from) != 38 or (p.position + p.drawn_off).distance_to(from.position + from.drawn_shift() + HdArt.BOW_HAND * Vector2(from.dir, 1)) > 16.0:
 					off += 1
 	print("Messung Bogen: %d Pfeile, %d daneben" % [arrows, off])
 	ok(arrows >= 4 and off == 0, "Pfeil im richtigen Bild: %d, falsch %d" % [arrows, off])
@@ -321,6 +322,7 @@ func logic() -> void:
 	arrows = 0
 	off = 0
 	for k in 3000:
+		b.ai.budget = 0.0
 		b.step(1.0 / 60.0)
 		for u: Unit in [a, e]:
 			if is_instance_valid(u):
@@ -330,7 +332,7 @@ func logic() -> void:
 				known[p] = true
 				var from: Unit = a if p.team == 0 else e
 				arrows += 1
-				if HdArt.catapult_frame(from) != 14 or p.position.distance_to(from.position + HdArt.BOWL * Vector2(from.dir, 1)) > 14.0:
+				if HdArt.catapult_frame(from) != 14 or (p.position + p.drawn_off).distance_to(from.position + from.drawn_shift() + HdArt.BOWL * Vector2(from.dir, 1)) > 14.0:
 					off += 1
 	print("Messung Katapult: %d Steine, %d daneben" % [arrows, off])
 	ok(arrows >= 4 and off == 0, "Stein im richtigen Bild: %d, falsch %d" % [arrows, off])

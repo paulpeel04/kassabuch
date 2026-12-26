@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c2ss78ihyders"
-path="res://.godot/imported/katapult_arm_1.png-8d39953b9426f671e57b8e0cb3c829d7.ctex"
+uid="uid://d27gllh26yukc"
+path="res://.godot/imported/reiter_0_1.png-2d57983c3825f97ae3673db8753997a5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/hd/katapult_arm_1.png"
-dest_files=["res://.godot/imported/katapult_arm_1.png-8d39953b9426f671e57b8e0cb3c829d7.ctex"]
+source_file="res://assets/hd/reiter_0_1.png"
+dest_files=["res://.godot/imported/reiter_0_1.png-2d57983c3825f97ae3673db8753997a5.ctex"]
 
 [params]
 

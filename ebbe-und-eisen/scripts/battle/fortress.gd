@@ -57,7 +57,7 @@ func front_x() -> float:
 
 func contains(p: Vector2, r := 0.0) -> bool:
 	var l := Vector2((p.x - position.x) * scale.x, p.y - position.y)
-	for z: Rect2 in (HdArt.ZONES[team] if hd else ZONES):
+	for z: Rect2 in ZONES:
 		if z.grow(r).has_point(l):
 			return true
 	return false

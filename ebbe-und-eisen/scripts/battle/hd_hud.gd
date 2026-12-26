@@ -183,12 +183,15 @@ class Bars extends Node2D:
 		queue_redraw()
 
 	## Liefert [Truppe, Rechteck]; vorn stehende Kämpfer behalten den untersten Platz.
+	func _x(u: Unit) -> float:
+		return u.position.x + u.drawn_shift().x
+
 	func arrange() -> Array:
 		var hurt := battle.units.filter(func(u: Unit) -> bool: return not u.dead and u.hp < u.max_hp)
-		hurt.sort_custom(func(a: Unit, b: Unit) -> bool: return a.lane > b.lane if not is_equal_approx(a.lane, b.lane) else a.position.x * a.dir > b.position.x * b.dir)
+		hurt.sort_custom(func(a: Unit, b: Unit) -> bool: return _x(a) * a.dir > _x(b) * b.dir if a.view == null or b.view == null or is_equal_approx(a.view.lane, b.view.lane) else a.view.lane > b.view.lane)
 		var out := []
 		for u: Unit in hurt:
-			var r := Rect2(u.position.x - W * 0.5, Tide.ground_y(u.position.x) - HdArt.TOP.get(u.id, float(u.d["size"][1])) * Unit.SIZE - 17.0 if not u.is_flying() else u.position.y - 60.0, W, H)
+			var r := Rect2(_x(u) - W * 0.5, Tide.ground_y(_x(u)) - HdArt.TOP.get(u.id, float(u.d["size"][1])) * Unit.SIZE - 17.0 if not u.is_flying() else u.position.y - 60.0, W, H)
 			var free := false
 			while not free:
 				free = true
