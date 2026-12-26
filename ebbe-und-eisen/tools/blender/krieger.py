@@ -95,7 +95,7 @@ def pose_axt(name, i, n):      # i zählt bei Hieb und Tod schon 0–10
         h = K(W, pel=(-.13, .86), lean=-.24, tw=-.50, fr=(-.35, 0, 0), fl=(.20, .03, .22), hl=(.27, .03, -.30), hr=(.22, -.17, .0), nod=.30)
         return mixp(W, h, [.55, .95, 1., .8, .5, .2][i])
     if name == "tod":
-        q = pose(name, i, n, True); t = sm(i / 3.5); return K(q, hl=tuple(lerp(x, y, t) for x, y in zip((.27, .03, -.30), q["hl"])), hr=tuple(lerp(x, y, t) for x, y in zip((.22, -.17, .0), q["hr"])))
+        q = pose(name, i * n / 10, n, True); t = sm(i / 3.5); return K(q, hl=tuple(lerp(x, y, t) for x, y in zip((.27, .03, -.30), q["hl"])), hr=tuple(lerp(x, y, t) for x, y in zip((.22, -.17, .0), q["hr"])))
     k1 = K(W, pel=(-.05, .875), lean=-.02, tw=-.55, hl=(.20, -.02, -.12), hr=(.04, -.20, .12))
     k2 = K(W, pel=(-.09, .895), lean=-.16, tw=-.70, fl=(.30, .08, .16), fr=(-.27, 0, 0), hl=(.12, -.02, .23), hr=(-.10, -.17, .40), nod=.06)     # Axt hinter dem Kopf
     k3 = K(W, pel=(.05, .89), lean=.02, tw=-.30, fl=(.44, .03, .12), hl=(.28, -.01, .14), hr=(.20, -.12, .43))
@@ -115,7 +115,7 @@ def pose_reiter(name, i, n):   # Oberkörper im Sattel; Becken und Füße setzt 
     k3 = K(k2, lean=.42, tw=.48, hr=(.51, -.11, -.18), g=1.68)
     if name == "hieb": return keyed([(0, K(W, g=.9, hr=(.10, -.30, -.28))), (2.6, k1), (3.8, k1), (5, k2), (6, k3), (7, k3), (9.6, K(W, g=.75, hr=(.16, -.30, -.30)))], i)
     if name == "treffer": return mixp(W, K(W, lean=-.32, tw=-.50, hl=(.26, .26, -.18), hr=(.08, -.40, -.24), g=.45, nod=.30), [.55, .95, 1., .8, .5, .2][i])
-    h = K(W, lean=-.34, tw=-.5, hl=(.22, .32, -.10), hr=(.06, -.42, -.14), g=.5, nod=.34); q = pose(name, i, n, True); t = sm((i - 1.5) / 4.); return K(mixp(h, q, t), sw=sm((i - .8) / 5.))
+    h = K(W, lean=-.34, tw=-.5, hl=(.22, .32, -.10), hr=(.06, -.42, -.14), g=.5, nod=.34); q = pose(name, i * n / 10, n, True); t = sm((i - 1.5) / 4.); return K(mixp(h, q, t), sw=sm((i - .8) / 5.))
 
 # ------------------------------------------------------------------ Aufbau
 def build(name, i, n, ziel):

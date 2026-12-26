@@ -367,6 +367,8 @@ func logic() -> void:
 	ok(clash5 == 0, "Lebensanzeigen überdeckt: %d" % clash5)
 	bars5.free()
 	b.free()
+	_gleiche_werte()
+	_knoepfe_und_gegner()
 	# Fortschritt und Speichern
 	var out := ProgressionManager.book({"mode": "feldzug", "level": "l01", "difficulty": "ruhig", "won": true, "hp_share": 0.9, "damage_share": 1.0, "wave": 0})
 	ok(out["stars"] == 3 and out["amber"] == 60, "Belohnung")
@@ -420,3 +422,73 @@ func bot(b: BattleManager) -> void:
 	var u: String = b.roster[b.rng.randi() % b.roster.size()]
 	if b.is_ready(u) and b.economy.taler > b.cost_of(u) + 15:
 		b.use_card(u)
+
+
+## Eine Truppe allein gegen ein festgehaltenes Ziel: Preis, Leben, Tempo, Reichweite, Schaden und Takt in alter und neuer Grafik
+func _gleiche_werte() -> void:
+	for id: String in HdArt.UNITS:
+		var got := []
+		for env: String in ["herbstmuendung", "rotfels"]:
+			var b := battle({"mode": "frei", "env": env, "difficulty": "ruhig"})
+			b.tide.steady = true
+			b.wind = 0
+			b.level["units"] = {}
+			b.level["weapons"] = {}
+			var a: Unit = b.spawn_unit(id, 0)
+			a.position.x = 380.0
+			var e: Unit = b.spawn_unit("schwert", 1)
+			e.position.x = 820.0
+			e.max_hp = 100000.0
+			e.hp = e.max_hp
+			var way := a.position.x
+			var first := -1.0
+			var hits := 0
+			var speed := 0.0
+			for k in 60 * 40:
+				e.position.x = 820.0
+				e.attack_t = 9.0
+				b.ai.budget = 0.0
+				b.ai.fire_t = 9.0
+				a.hp = a.max_hp
+				b.step(1.0 / 60.0)
+				if k == 30:
+					speed = (a.position.x - way) * 2.0
+				if is_equal_approx(a.attack_t, float(a.d["interval"])):
+					hits += 1
+					if first < 0.0:
+						first = e.position.x - a.position.x
+			got.append([b.cost_of(id), a.max_hp, a.damage, a.castle_damage, snappedf(speed, 0.5), roundf(first), hits])
+			b.free()
+		print("Messung Werte %s [Preis, Leben, Schaden, Burgschaden, Tempo, Abstand beim Angriff, Angriffe in 40 s]: alt %s, neu %s" % [id, got[0], got[1]])
+		ok(got[0].slice(0, 5) == got[1].slice(0, 5) and absf(got[0][5] - got[1][5]) <= 2.0 and absi(got[0][6] - got[1][6]) <= 1, "Werte %s gleich: %s / %s" % [id, got[0], got[1]])
+
+
+## Jeder Truppenknopf ruft seine Truppe zum richtigen Preis; der Computer setzt verschiedene Truppen ein
+func _knoepfe_und_gegner() -> void:
+	var b := battle({"mode": "frei", "env": "rotfels", "difficulty": "ruhig"})
+	ok(b.roster == ["katapult", "bogen", "reiter", "axt", "schwert"], "Knopfreihenfolge: %s" % [b.roster])
+	for id: String in b.roster:
+		b.economy.taler = 500.0
+		var n := b.units.size()
+		b.use_card(id)
+		ok(b.units.size() == n + 1 and b.units[-1].id == id and b.units[-1].team == 0 and is_equal_approx(b.economy.taler, 500.0 - float(GameData.units[id]["cost"])), "Knopf %s" % id)
+		b.use_card(id)
+		ok(b.units.size() == n + 1, "Knopf %s lädt nach" % id)
+	b.economy.taler = 0.0
+	b.cooldowns["schwert"] = 0.0
+	var m := b.units.size()
+	b.use_card("schwert")
+	ok(b.units.size() == m, "Ohne Taler keine Truppe")
+	b.free()
+	b = battle({"mode": "frei", "env": "rotfels", "difficulty": "ruhig"})
+	b.forts[0].hp = 1000000.0
+	b.forts[0].max_hp = 1000000.0
+	var kinds := {}
+	for k in 60 * 240:
+		b.step(1.0 / 60.0)
+		for u: Unit in b.units:
+			if u.team == 1:
+				kinds[u.id] = true
+	print("Messung Computergegner: Truppen in 240 s %s" % [kinds.keys()])
+	ok(kinds.size() >= 4, "Computer setzt verschiedene Truppen ein: %s" % [kinds.keys()])
+	b.free()
